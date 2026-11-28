@@ -5,6 +5,10 @@ from datastructures.data.route_edge import RouteEdge
 from datastructures.graph.digraph import DiGraph
 from datastructures.graph.graph import Graph
 from logistics.models import Node, Route
+from logistics.services.sql_result_service import (
+    SqlResultShapeError,
+    execute_result_sets,
+)
 
 
 def get_graph_data():
@@ -33,31 +37,41 @@ def _extract_polyline(google_json):
             google_json = json.loads(google_json)
         except ValueError:
             return None
-    return ((google_json or {}).get("directions") or {}).get("overview_polyline")
+    if not isinstance(google_json, dict):
+        return None
+    directions = google_json.get("directions")
+    if not isinstance(directions, dict):
+        return None
+    return directions.get("overview_polyline")
 
 
 def get_map_data():
-    nodes = list(Node.objects.order_by("id").values(
-        "id", "city_name", "state", "latitude", "longitude", "listed"))
+    result_sets = execute_result_sets("EXEC dbo.sp_map_get_graph_data")
+    if len(result_sets) != 3:
+        raise SqlResultShapeError(
+            "Expected three map result sets; received {}.".format(
+                len(result_sets)
+            )
+        )
+
+    nodes, route_rows, alerts = result_sets
     edges = [
         {
-            "origin": r["origin_node_id"],
-            "destination": r["destination_node_id"],
-            "range_km": r["range_km"],
-            "locked": r["locked_road"],
-            "gas_cost": r["gas_cost"],
-            "cash_cost": r["cash_cost"],
-            "time": str(r["time_lapse"]),
-            "polyline": _extract_polyline(r["google_json"]),
+            "origin": row["origin_node"],
+            "destination": row["destination_node"],
+            "range_km": row["range_km"],
+            "locked": row["locked_road"],
+            "gas_cost": row["gas_cost"],
+            "cash_cost": row["cash_cost"],
+            "time": str(row["time_lapse"]),
+            "polyline": _extract_polyline(row["google_json"]),
         }
-        for r in Route.objects.values(
-            "origin_node_id", "destination_node_id", "range_km", "locked_road",
-            "gas_cost", "cash_cost", "time_lapse", "google_json")
+        for row in route_rows
     ]
     pairs = {(e["origin"], e["destination"]) for e in edges}
     for e in edges:
         e["two_way"] = (e["destination"], e["origin"]) in pairs
-    return {"nodes": nodes, "edges": edges}
+    return {"nodes": nodes, "edges": edges, "alerts": alerts}
 
 
 def get_graph_representation():

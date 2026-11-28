@@ -119,3 +119,44 @@ def get_payment_revenue_variation():
 
 def list_payment_methods():
     return execute_single_result_set("EXEC dbo.sp_payment_method_list")
+
+
+def _validate_payment_method_name(method_name):
+    if not isinstance(method_name, str):
+        raise ValueError("method_name is required.")
+    method_name = method_name.strip()
+    if not method_name:
+        raise ValueError("method_name is required.")
+    if len(method_name) > 50:
+        raise ValueError("method_name cannot exceed 50 characters.")
+    return method_name
+
+
+def create_payment_method(method_name):
+    method_name = _validate_payment_method_name(method_name)
+    return execute_single_row(
+        "EXEC dbo.sp_payment_method_create @method_name=%s",
+        [method_name],
+    )
+
+
+def update_payment_method(payment_method_id, method_name):
+    _validate_positive_integer(payment_method_id, "payment_method_id")
+    method_name = _validate_payment_method_name(method_name)
+    return execute_single_row(
+        "EXEC dbo.sp_payment_method_update "
+        "@payment_method_id=%s, @method_name=%s",
+        [payment_method_id, method_name],
+    )
+
+
+def get_payment_method(payment_method_id):
+    _validate_positive_integer(payment_method_id, "payment_method_id")
+    return execute_single_row(
+        "EXEC dbo.sp_payment_method_get_by_id @payment_method_id=%s",
+        [payment_method_id],
+    )
+
+
+def get_payment_method_kpis():
+    return execute_single_row("EXEC dbo.sp_payment_method_get_kpis")

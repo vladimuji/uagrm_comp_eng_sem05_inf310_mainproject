@@ -6,3 +6,5 @@ mssql-django==1.8.0
 pyodbc
 scikit-learn
 pandas
+openpyxl
+reportlab

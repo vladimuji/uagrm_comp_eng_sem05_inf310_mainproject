@@ -24,12 +24,18 @@ PAYMENT_ERROR_STATUSES = {
     51034: 409,
     51035: 409,
     51036: 409,
+    54101: 400,
+    54102: 409,
+    54103: 400,
+    54104: 404,
+    54105: 409,
+    54106: 404,
 }
 
 
 def _parse_sql_business_error(error):
     error_text = " ".join(str(argument) for argument in error.args)
-    match = re.search(r"\((510\d{2})\)", error_text)
+    match = re.search(r"\((510\d{2}|541\d{2})\)", error_text)
     if match is None:
         return None
 
@@ -235,3 +241,33 @@ class PaymentRevenueVariationApiView(PaymentsApiView):
 class PaymentMethodsForReceiptApiView(PaymentsApiView):
     def get_data(self, request):
         return payments_service.list_payment_methods()
+
+
+class PaymentMethodCatalogApiView(PaymentsApiView):
+    post_status = 201
+
+    def get_data(self, request):
+        return payments_service.list_payment_methods()
+
+    def post_data(self, request, payload):
+        return payments_service.create_payment_method(
+            payload.get("method_name")
+        )
+
+
+class PaymentMethodDetailApiView(PaymentsApiView):
+    def get_data(self, request, payment_method_id):
+        return payments_service.get_payment_method(payment_method_id)
+
+    def put(self, request, payment_method_id):
+        return self._respond(
+            lambda: payments_service.update_payment_method(
+                payment_method_id,
+                _request_payload(request).get("method_name"),
+            )
+        )
+
+
+class PaymentMethodKpisApiView(PaymentsApiView):
+    def get_data(self, request):
+        return payments_service.get_payment_method_kpis()

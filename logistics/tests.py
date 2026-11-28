@@ -19,6 +19,16 @@ from logistics.services import dashboard_service
 from logistics.services import cargo_services_service
 from logistics.services import sql_result_service
 from logistics.services import payments_service
+from logistics.services import user_contacts_service
+from logistics.services import customers_service
+from logistics.services import drivers_service
+from logistics.services import car_owners_service
+from logistics.services import staff_service
+from logistics.services import cars_service
+from logistics.services import zones_service
+from logistics.services import nodes_service
+from logistics.services import routes_service
+from logistics.services import audit_log_service
 from datastructures.graph.graph_algorithms import GraphAlgorithms
 from datastructures.graph.wgraph import WGraph
 from datastructures.graph.graph_adj_matrix import GraphAdjMatrix
@@ -295,6 +305,89 @@ class GraphAdjMatrixTests(TestCase):
         self.assertTrue(graph.has_cycle())
 
 
+class MapGraphDataServiceTests(TestCase):
+    @patch("logistics.services.graph_service.execute_result_sets")
+    def test_map_data_maps_all_three_sql_result_sets(self, execute):
+        execute.return_value = [
+            [{
+                "id": 1,
+                "city_name": "A",
+                "state": "State A",
+                "latitude": -17.0,
+                "longitude": -63.0,
+                "listed": True,
+            }],
+            [
+                {
+                    "origin_node": 1,
+                    "destination_node": 2,
+                    "range_km": Decimal("12.50"),
+                    "time_lapse": "00:30:00",
+                    "gas_cost": Decimal("4.00"),
+                    "cash_cost": Decimal("2.00"),
+                    "total_cost": Decimal("6.00"),
+                    "locked_road": False,
+                    "google_json": (
+                        '{"directions":{"overview_polyline":"encoded"}}'
+                    ),
+                },
+                {
+                    "origin_node": 2,
+                    "destination_node": 1,
+                    "range_km": Decimal("12.50"),
+                    "time_lapse": "00:30:00",
+                    "gas_cost": Decimal("4.00"),
+                    "cash_cost": Decimal("2.00"),
+                    "total_cost": Decimal("6.00"),
+                    "locked_road": True,
+                    "google_json": "[]",
+                },
+            ],
+            [{
+                "origin_node": 2,
+                "origin_city": "B",
+                "destination_node": 1,
+                "destination_city": "A",
+                "alert_type": "Bloqueo/Restricción",
+                "description": None,
+                "locked_road": True,
+                "last_updated_at": None,
+            }],
+        ]
+
+        result = graph_service.get_map_data()
+
+        execute.assert_called_once_with("EXEC dbo.sp_map_get_graph_data")
+        self.assertEqual(len(result["nodes"]), 1)
+        self.assertEqual(result["edges"][0]["origin"], 1)
+        self.assertTrue(result["edges"][0]["two_way"])
+        self.assertEqual(result["edges"][0]["polyline"], "encoded")
+        self.assertIsNone(result["edges"][1]["polyline"])
+        self.assertEqual(len(result["alerts"]), 1)
+
+    @patch(
+        "logistics.services.graph_service.execute_result_sets",
+        return_value=[[], []],
+    )
+    def test_map_data_rejects_unexpected_result_set_count(self, execute):
+        with self.assertRaises(sql_result_service.SqlResultShapeError):
+            graph_service.get_map_data()
+        execute.assert_called_once_with("EXEC dbo.sp_map_get_graph_data")
+
+
+class GraphDataApiTests(TestCase):
+    @patch("logistics.views.api_views.graph_service.get_map_data")
+    def test_graph_endpoint_returns_sql_backed_map_payload(self, get_map_data):
+        payload = {"nodes": [], "edges": [], "alerts": []}
+        get_map_data.return_value = payload
+
+        response = self.client.get("/api/graph/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), payload)
+        get_map_data.assert_called_once_with()
+
+
 class GraphDemoApiTests(TestCase):
     def post(self, kind, payload):
         return self.client.post(
@@ -514,6 +607,69 @@ class DashboardApiTests(TestCase):
 
 
 class CargoServicesServiceTests(TestCase):
+    @patch(
+        "logistics.services.cargo_services_service."
+        "execute_single_result_set"
+    )
+    def test_service_status_list_uses_database_procedure(self, execute):
+        execute.return_value = [{"status_id": 1, "status_name": "Pendiente"}]
+
+        result = cargo_services_service.list_service_statuses()
+
+        execute.assert_called_once_with("EXEC dbo.sp_service_status_list")
+        self.assertEqual(result, execute.return_value)
+
+    @patch(
+        "logistics.services.cargo_services_service."
+        "execute_single_row"
+    )
+    def test_service_status_kpis_uses_single_row_procedure(self, execute):
+        execute.return_value = {"total_statuses": 5, "active_statuses": 5}
+
+        result = cargo_services_service.get_service_status_kpis()
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_service_status_get_kpis"
+        )
+        self.assertEqual(result, execute.return_value)
+
+    @patch(
+        "logistics.services.cargo_services_service.execute_result_sets"
+    )
+    def test_service_status_flow_maps_two_result_sets(self, execute):
+        execute.return_value = [
+            [{"status_id": 1, "status_name": "Pendiente"}],
+            [{"from_status_id": 1, "to_status_id": 2}],
+        ]
+
+        result = cargo_services_service.get_service_status_flow()
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_service_status_get_flow"
+        )
+        self.assertEqual(
+            result,
+            {
+                "statuses": execute.return_value[0],
+                "transitions": execute.return_value[1],
+            },
+        )
+
+    @patch(
+        "logistics.services.cargo_services_service.execute_result_sets",
+        return_value=[[]],
+    )
+    def test_service_status_flow_rejects_unexpected_result_set_count(
+        self,
+        execute,
+    ):
+        with self.assertRaises(sql_result_service.SqlResultShapeError):
+            cargo_services_service.get_service_status_flow()
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_service_status_get_flow"
+        )
+
     @patch("logistics.services.cargo_services_service.execute_single_result_set")
     def test_list_filters_and_pagination_are_sql_parameters(self, execute):
         execute.return_value = [{"service_id": 41, "total_rows": 1}]
@@ -559,6 +715,63 @@ class CargoServicesApiTests(TestCase):
             password="test-password",
         )
         self.client.force_login(user)
+
+    @patch(
+        "logistics.views.cargo_services_api_views."
+        "cargo_services_service.list_service_statuses"
+    )
+    def test_catalog_status_list_reuses_operations_status_service(
+        self,
+        list_statuses,
+    ):
+        list_statuses.return_value = [
+            {"status_id": 1, "status_name": "Pendiente"}
+        ]
+
+        response = self.client.get("/api/catalogs/service-statuses/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), list_statuses.return_value)
+        list_statuses.assert_called_once_with()
+
+    @patch(
+        "logistics.views.cargo_services_api_views."
+        "cargo_services_service.get_service_status_kpis"
+    )
+    def test_catalog_status_kpis_endpoint_returns_procedure_data(
+        self,
+        get_kpis,
+    ):
+        get_kpis.return_value = {"total_statuses": 5, "active_statuses": 5}
+
+        response = self.client.get(
+            "/api/catalogs/service-statuses/kpis/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), get_kpis.return_value)
+        get_kpis.assert_called_once_with()
+
+    @patch(
+        "logistics.views.cargo_services_api_views."
+        "cargo_services_service.get_service_status_flow"
+    )
+    def test_catalog_status_flow_endpoint_returns_statuses_and_transitions(
+        self,
+        get_flow,
+    ):
+        get_flow.return_value = {
+            "statuses": [{"status_id": 1}],
+            "transitions": [{"from_status_id": 1, "to_status_id": 2}],
+        }
+
+        response = self.client.get(
+            "/api/catalogs/service-statuses/flow/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), get_flow.return_value)
+        get_flow.assert_called_once_with()
 
     @patch(
         "logistics.views.cargo_services_api_views."
@@ -666,6 +879,72 @@ class CargoServicesApiTests(TestCase):
 
 class PaymentsServiceTests(TestCase):
     @patch("logistics.services.payments_service.execute_single_result_set")
+    def test_payment_method_list_uses_existing_procedure(self, execute):
+        execute.return_value = [
+            {"payment_method_id": 1, "method_name": "Efectivo"}
+        ]
+
+        result = payments_service.list_payment_methods()
+
+        execute.assert_called_once_with("EXEC dbo.sp_payment_method_list")
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.payments_service.execute_single_row")
+    def test_payment_method_create_binds_trimmed_name(self, execute):
+        execute.return_value = {"payment_method_id": 6, "method_name": "Otro"}
+
+        result = payments_service.create_payment_method("  Otro  ")
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_payment_method_create @method_name=%s",
+            ["Otro"],
+        )
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.payments_service.execute_single_row")
+    def test_payment_method_update_binds_id_and_trimmed_name(self, execute):
+        execute.return_value = {"payment_method_id": 2, "method_name": "QR nuevo"}
+
+        result = payments_service.update_payment_method(2, " QR nuevo ")
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_payment_method_update "
+            "@payment_method_id=%s, @method_name=%s",
+            [2, "QR nuevo"],
+        )
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.payments_service.execute_single_row")
+    def test_payment_method_detail_and_kpis_use_single_row_procedures(
+        self,
+        execute,
+    ):
+        execute.return_value = {"payment_method_id": 1}
+
+        detail = payments_service.get_payment_method(1)
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_payment_method_get_by_id @payment_method_id=%s",
+            [1],
+        )
+
+        execute.reset_mock()
+        kpis = payments_service.get_payment_method_kpis()
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_payment_method_get_kpis"
+        )
+
+        self.assertEqual(detail, {"payment_method_id": 1})
+        self.assertEqual(kpis, {"payment_method_id": 1})
+
+    def test_payment_method_write_validates_name_and_identifier(self):
+        with self.assertRaises(ValueError):
+            payments_service.create_payment_method(" ")
+        with self.assertRaises(ValueError):
+            payments_service.create_payment_method("x" * 51)
+        with self.assertRaises(ValueError):
+            payments_service.update_payment_method(True, "Valid")
+
+    @patch("logistics.services.payments_service.execute_single_result_set")
     def test_receipt_filters_are_bound_as_sql_parameters(self, execute):
         execute.return_value = [{"receipt_number": 12}]
         date_from = datetime(2026, 11, 1).date()
@@ -728,6 +1007,131 @@ class PaymentsApiTests(TestCase):
 
     @patch(
         "logistics.views.payments_api_views."
+        "payments_service.list_payment_methods"
+    )
+    @patch(
+        "logistics.views.payments_api_views."
+        "payments_service.create_payment_method"
+    )
+    def test_payment_method_catalog_lists_and_creates(
+        self,
+        create_method,
+        list_methods,
+    ):
+        list_methods.return_value = [
+            {"payment_method_id": 1, "method_name": "Efectivo"}
+        ]
+        create_method.return_value = {
+            "payment_method_id": 6,
+            "method_name": "Otro",
+        }
+
+        list_response = self.client.get("/api/catalogs/payment-methods/")
+        create_response = self.client.post(
+            "/api/catalogs/payment-methods/",
+            data=json.dumps({"method_name": "Otro"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(list_response.json(), list_methods.return_value)
+        self.assertEqual(create_response.status_code, 201)
+        self.assertEqual(create_response.json(), create_method.return_value)
+        create_method.assert_called_once_with("Otro")
+
+    @patch(
+        "logistics.views.payments_api_views."
+        "payments_service.get_payment_method"
+    )
+    @patch(
+        "logistics.views.payments_api_views."
+        "payments_service.update_payment_method"
+    )
+    def test_payment_method_detail_reads_and_updates(
+        self,
+        update_method,
+        get_method,
+    ):
+        get_method.return_value = {
+            "payment_method_id": 2,
+            "method_name": "QR",
+        }
+        update_method.return_value = {
+            "payment_method_id": 2,
+            "method_name": "QR nuevo",
+        }
+
+        get_response = self.client.get("/api/catalogs/payment-methods/2/")
+        update_response = self.client.put(
+            "/api/catalogs/payment-methods/2/",
+            data=json.dumps({"method_name": "QR nuevo"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(get_response.status_code, 200)
+        self.assertEqual(get_response.json(), get_method.return_value)
+        self.assertEqual(update_response.status_code, 200)
+        self.assertEqual(update_response.json(), update_method.return_value)
+        get_method.assert_called_once_with(2)
+        update_method.assert_called_once_with(2, "QR nuevo")
+
+    @patch(
+        "logistics.views.payments_api_views."
+        "payments_service.get_payment_method_kpis"
+    )
+    def test_payment_method_kpis_endpoint_returns_sql_data(self, get_kpis):
+        get_kpis.return_value = {"active_methods": 5}
+
+        response = self.client.get("/api/catalogs/payment-methods/kpis/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), get_kpis.return_value)
+        get_kpis.assert_called_once_with()
+
+    @patch(
+        "logistics.views.payments_api_views."
+        "payments_service.create_payment_method",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]Ya existe un método de pago activo con ese nombre. "
+            "(54102) (SQLExecDirectW)",
+        ),
+    )
+    def test_duplicate_payment_method_maps_to_http_409(self, create_method):
+        response = self.client.post(
+            "/api/catalogs/payment-methods/",
+            data=json.dumps({"method_name": "Duplicado"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], 54102)
+        create_method.assert_called_once_with("Duplicado")
+
+    @patch(
+        "logistics.views.payments_api_views."
+        "payments_service.update_payment_method",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se encontró el método de pago activo. "
+            "(54104) (SQLExecDirectW)",
+        ),
+    )
+    def test_missing_payment_method_maps_to_http_404(self, update_method):
+        response = self.client.put(
+            "/api/catalogs/payment-methods/999/",
+            data=json.dumps({"method_name": "Nombre"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], 54104)
+        update_method.assert_called_once_with(999, "Nombre")
+
+    @patch(
+        "logistics.views.payments_api_views."
         "payments_service.create_payment_receipt"
     )
     def test_create_payment_validates_amount_before_sql(self, create_payment):
@@ -772,3 +1176,1559 @@ class PaymentsApiTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         list_receipts.assert_not_called()
+
+
+class UserContactsServiceTests(TestCase):
+    @patch("logistics.services.user_contacts_service.execute_single_result_set")
+    def test_mobile_list_calls_stored_procedure_with_user_id(self, execute):
+        execute.return_value = [{"mobile": "70000000", "is_primary": True}]
+
+        result = user_contacts_service.get_user_mobiles(12)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_user_mobiles_get @user_id=%s",
+            [12],
+        )
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.user_contacts_service.execute_single_row")
+    def test_address_add_binds_values_and_primary_flag(self, execute):
+        execute.return_value = {
+            "user_id": 12,
+            "address": "Main Street",
+            "is_primary": True,
+        }
+
+        result = user_contacts_service.add_user_address(
+            12,
+            "  Main Street  ",
+            True,
+        )
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_user_address_add "
+            "@user_id=%s, @address=%s, @is_primary=%s",
+            [12, "Main Street", True],
+        )
+        self.assertEqual(result["is_primary"], True)
+
+    def test_contact_and_primary_flag_are_validated(self):
+        with self.assertRaises(ValueError):
+            user_contacts_service.add_user_mobile(12, " " * 21)
+        with self.assertRaises(ValueError):
+            user_contacts_service.add_user_address(12, "Address", 1)
+
+
+class UserContactsApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user_model = get_user_model()
+        self.user = self.user_model.objects.create_user(
+            username="contacts-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(self.user)
+
+    def test_non_staff_user_cannot_access_contacts(self):
+        self.user.is_staff = False
+        self.user.save(update_fields=["is_staff"])
+
+        response = self.client.get("/api/people/users/1/mobiles/")
+
+        self.assertEqual(response.status_code, 403)
+
+    @patch(
+        "logistics.views.user_contacts_api_views."
+        "user_contacts_service.add_user_mobile"
+    )
+    def test_add_mobile_validates_and_returns_created_contact(self, add_mobile):
+        add_mobile.return_value = {
+            "user_id": 12,
+            "mobile": "70000000",
+            "is_primary": True,
+        }
+
+        response = self.client.post(
+            "/api/people/users/12/mobiles/",
+            data=json.dumps({"mobile": "70000000", "is_primary": True}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        add_mobile.assert_called_once_with(12, "70000000", True)
+
+    @patch(
+        "logistics.views.user_contacts_api_views."
+        "user_contacts_service.add_user_address"
+    )
+    def test_add_address_rejects_non_boolean_primary_flag(self, add_address):
+        response = self.client.post(
+            "/api/people/users/12/addresses/",
+            data=json.dumps({"address": "Main Street", "is_primary": 1}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        add_address.assert_not_called()
+
+    @patch(
+        "logistics.views.user_contacts_api_views."
+        "user_contacts_service.delete_user_address",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se encontró la dirección activa indicada. "
+            "(52008) (SQLExecDirectW)",
+        ),
+    )
+    def test_missing_address_maps_to_http_404(self, delete_address):
+        response = self.client.delete(
+            "/api/people/users/12/addresses/",
+            data=json.dumps({"address": "Missing Address"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], 52008)
+        delete_address.assert_called_once_with(12, "Missing Address")
+
+
+class CustomersServiceTests(TestCase):
+    @patch("logistics.services.customers_service.execute_result_sets")
+    def test_customer_detail_maps_all_four_result_sets(self, execute):
+        execute.return_value = [
+            [{"customer_id": 17, "full_name": "Customer"}],
+            [{"mobile": "70000000", "is_primary": True}],
+            [{"address": "Main Street", "is_primary": True}],
+            [{"service_id": 91}],
+        ]
+
+        result = customers_service.get_customer(17)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_customer_get_by_id @customer_id=%s",
+            [17],
+        )
+        self.assertEqual(result["customer"]["customer_id"], 17)
+        self.assertEqual(result["mobiles"], execute.return_value[1])
+        self.assertEqual(result["addresses"], execute.return_value[2])
+        self.assertEqual(result["services"], execute.return_value[3])
+
+    @patch("logistics.services.customers_service.execute_single_row")
+    def test_customer_create_binds_all_fields(self, execute):
+        execute.return_value = {"customer_id": 17}
+
+        result = customers_service.create_customer(
+            first_name="Ada",
+            last_name="Lovelace",
+            ci="123456 SC",
+            email="ada@example.test",
+            primary_mobile="70000000",
+            secondary_mobile=None,
+            address="Main Street",
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                "Ada",
+                "Lovelace",
+                "123456 SC",
+                "ada@example.test",
+                "70000000",
+                None,
+                "Main Street",
+            ],
+        )
+        self.assertEqual(result, {"customer_id": 17})
+
+    def test_detail_requires_expected_result_set_shape(self):
+        with patch(
+            "logistics.services.customers_service.execute_result_sets",
+            return_value=[[{"customer_id": 17}]],
+        ):
+            with self.assertRaises(customers_service.SqlResultShapeError):
+                customers_service.get_customer(17)
+
+
+class CustomersApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="customers-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch(
+        "logistics.views.customers_api_views.customers_service.create_customer"
+    )
+    def test_create_customer_returns_created_id(self, create_customer):
+        create_customer.return_value = {"customer_id": 17}
+        payload = {
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "ci": "123456 SC",
+            "email": "ada@example.test",
+            "primary_mobile": "70000000",
+            "address": "Main Street",
+        }
+
+        response = self.client.post(
+            "/api/people/customers/",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"customer_id": 17})
+        create_customer.assert_called_once()
+
+    @patch(
+        "logistics.views.customers_api_views.customers_service.create_customer"
+    )
+    def test_create_customer_rejects_invalid_email(self, create_customer):
+        response = self.client.post(
+            "/api/people/customers/",
+            data=json.dumps({
+                "first_name": "Ada",
+                "ci": "123456 SC",
+                "email": "not-an-email",
+                "primary_mobile": "70000000",
+                "address": "Main Street",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        create_customer.assert_not_called()
+
+    @patch(
+        "logistics.views.customers_api_views.customers_service.delete_customer",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se puede dar de baja un cliente con servicios "
+            "en curso. (52018) (SQLExecDirectW)",
+        ),
+    )
+    def test_customer_with_active_services_maps_to_http_409(self, delete_customer):
+        response = self.client.delete("/api/people/customers/17/")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], 52018)
+        delete_customer.assert_called_once_with(17)
+
+    @patch(
+        "logistics.views.customers_api_views.customers_service.list_customers"
+    )
+    def test_non_staff_cannot_read_customer_directory(self, list_customers):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-customer-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/people/customers/")
+
+        self.assertEqual(response.status_code, 403)
+        list_customers.assert_not_called()
+
+
+class DriversServiceTests(TestCase):
+    @patch("logistics.services.drivers_service.execute_result_sets")
+    def test_driver_detail_maps_profile_and_contact_result_sets(self, execute):
+        execute.return_value = [
+            [{"driver_id": 17, "license": "A-123"}],
+            [{"mobile": "70000000", "is_primary": True}],
+            [{"address": "Main Street", "is_primary": True}],
+        ]
+
+        result = drivers_service.get_driver(17)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_driver_get_by_id @driver_id=%s",
+            [17],
+        )
+        self.assertEqual(result["driver"]["driver_id"], 17)
+        self.assertEqual(result["mobiles"], execute.return_value[1])
+        self.assertEqual(result["addresses"], execute.return_value[2])
+
+    @patch("logistics.services.drivers_service.execute_single_row")
+    def test_driver_create_binds_all_fields(self, execute):
+        execute.return_value = {"driver_id": 17}
+
+        result = drivers_service.create_driver(
+            first_name="Ada",
+            last_name="Lovelace",
+            ci="123456 SC",
+            email="ada@example.test",
+            license="A-123",
+            primary_mobile="70000000",
+            address="Main Street",
+            car_plate="1234ABC",
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                "Ada",
+                "Lovelace",
+                "123456 SC",
+                "ada@example.test",
+                "A-123",
+                "70000000",
+                "Main Street",
+                "1234ABC",
+            ],
+        )
+        self.assertEqual(result, {"driver_id": 17})
+
+    def test_driver_detail_rejects_unexpected_result_set_shape(self):
+        with patch(
+            "logistics.services.drivers_service.execute_result_sets",
+            return_value=[[{"driver_id": 17}]],
+        ):
+            with self.assertRaises(drivers_service.SqlResultShapeError):
+                drivers_service.get_driver(17)
+
+
+class DriversApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="drivers-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch(
+        "logistics.views.drivers_api_views.drivers_service.create_driver"
+    )
+    def test_create_driver_returns_created_id(self, create_driver):
+        create_driver.return_value = {"driver_id": 17}
+        payload = {
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "ci": "123456 SC",
+            "email": "ada@example.test",
+            "license": "A-123",
+            "primary_mobile": "70000000",
+            "address": "Main Street",
+            "car_plate": "1234ABC",
+        }
+
+        response = self.client.post(
+            "/api/people/drivers/",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"driver_id": 17})
+        create_driver.assert_called_once()
+
+    @patch(
+        "logistics.views.drivers_api_views.drivers_service.delete_driver",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se puede dar de baja un conductor con servicios "
+            "asignados o en tránsito. (52027) (SQLExecDirectW)",
+        ),
+    )
+    def test_driver_with_active_services_maps_to_http_409(self, delete_driver):
+        response = self.client.delete("/api/people/drivers/17/")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], 52027)
+        delete_driver.assert_called_once_with(17)
+
+    @patch(
+        "logistics.views.drivers_api_views.drivers_service.list_drivers"
+    )
+    def test_non_staff_cannot_read_driver_directory(self, list_drivers):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-driver-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/people/drivers/")
+
+        self.assertEqual(response.status_code, 403)
+        list_drivers.assert_not_called()
+
+
+class CarOwnersServiceTests(TestCase):
+    @patch("logistics.services.car_owners_service.execute_result_sets")
+    def test_owner_detail_maps_all_four_result_sets(self, execute):
+        execute.return_value = [
+            [{"car_owner_id": 17, "crpva": "CRPVA-17"}],
+            [{"mobile": "70000000", "is_primary": True}],
+            [{"address": "Main Street", "is_primary": True}],
+            [{"plate": "1234ABC", "brand": "Volvo"}],
+        ]
+
+        result = car_owners_service.get_car_owner(17)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_car_owner_get_by_id @car_owner_id=%s",
+            [17],
+        )
+        self.assertEqual(result["car_owner"]["car_owner_id"], 17)
+        self.assertEqual(result["mobiles"], execute.return_value[1])
+        self.assertEqual(result["addresses"], execute.return_value[2])
+        self.assertEqual(result["cars"], execute.return_value[3])
+
+    @patch("logistics.services.car_owners_service.execute_single_row")
+    def test_owner_create_binds_all_fields(self, execute):
+        execute.return_value = {"car_owner_id": 17}
+
+        result = car_owners_service.create_car_owner(
+            first_name="Ada",
+            last_name="Lovelace",
+            ci="123456 SC",
+            crpva="CRPVA-17",
+            email="ada@example.test",
+            primary_mobile="70000000",
+            secondary_mobile="70000001",
+            address="Main Street",
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                "Ada",
+                "Lovelace",
+                "123456 SC",
+                "CRPVA-17",
+                "ada@example.test",
+                "70000000",
+                "70000001",
+                "Main Street",
+            ],
+        )
+        self.assertEqual(result, {"car_owner_id": 17})
+
+    def test_owner_detail_rejects_unexpected_result_set_shape(self):
+        with patch(
+            "logistics.services.car_owners_service.execute_result_sets",
+            return_value=[[{"car_owner_id": 17}]],
+        ):
+            with self.assertRaises(car_owners_service.SqlResultShapeError):
+                car_owners_service.get_car_owner(17)
+
+
+class CarOwnersApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="car-owners-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch(
+        "logistics.views.car_owners_api_views."
+        "car_owners_service.delete_car_owner",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se puede dar de baja al propietario mientras "
+            "tenga camiones activos asociados. (52036) (SQLExecDirectW)",
+        ),
+    )
+    def test_owner_with_active_cars_maps_to_http_409(self, delete_owner):
+        response = self.client.delete("/api/people/car-owners/17/")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], 52036)
+        delete_owner.assert_called_once_with(17)
+
+    @patch(
+        "logistics.views.car_owners_api_views."
+        "car_owners_service.list_car_owners"
+    )
+    def test_non_staff_cannot_read_owner_directory(self, list_owners):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-car-owner-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/people/car-owners/")
+
+        self.assertEqual(response.status_code, 403)
+        list_owners.assert_not_called()
+
+
+class StaffServiceTests(TestCase):
+    @patch("logistics.services.staff_service.sp_get_all_nodes")
+    def test_staff_node_options_reuse_existing_node_service(self, get_nodes):
+        get_nodes.return_value = [{"id": 3, "city_name": "Santa Cruz"}]
+
+        result = staff_service.list_staff_nodes()
+
+        self.assertEqual(result, get_nodes.return_value)
+        get_nodes.assert_called_once_with()
+
+    @patch("logistics.services.staff_service.execute_single_row")
+    def test_staff_create_binds_password_hash_and_role_fields(self, execute):
+        execute.return_value = {"staff_id": 17}
+
+        result = staff_service.create_staff(
+            first_name="Ada",
+            last_name="Lovelace",
+            ci="123456 SC",
+            email="ada@example.test",
+            password_hash="pbkdf2_sha256$test$encoded",
+            is_admin=False,
+            node_id=3,
+            primary_mobile="70000000",
+            address="Main Street",
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                "Ada",
+                "Lovelace",
+                "123456 SC",
+                "ada@example.test",
+                "pbkdf2_sha256$test$encoded",
+                False,
+                3,
+                "70000000",
+                "Main Street",
+            ],
+        )
+        self.assertEqual(result, {"staff_id": 17})
+
+    def test_staff_create_rejects_non_boolean_role(self):
+        with self.assertRaises(ValueError):
+            staff_service.create_staff(
+                first_name="Ada",
+                last_name="Lovelace",
+                ci="123456 SC",
+                email="ada@example.test",
+                password_hash="pbkdf2_sha256$test$encoded",
+                is_admin="false",
+                node_id=3,
+                primary_mobile="70000000",
+            )
+
+
+class StaffApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="staff-api-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch("logistics.views.staff_api_views.staff_service.create_staff")
+    def test_staff_creation_sends_django_hash_not_plain_password(
+        self,
+        create_staff,
+    ):
+        from django.contrib.auth.hashers import check_password
+
+        create_staff.return_value = {"staff_id": 17}
+        password = "Z7#pQ2!vL9@xM4"
+        response = self.client.post(
+            "/api/people/staff/",
+            data=json.dumps({
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "ci": "123456 SC",
+                "email": "ada@example.test",
+                "password": password,
+                "is_admin": True,
+                "primary_mobile": "70000000",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"staff_id": 17})
+        password_hash = create_staff.call_args.kwargs["password_hash"]
+        self.assertNotEqual(password_hash, password)
+        self.assertTrue(check_password(password, password_hash))
+        self.assertIsNone(create_staff.call_args.kwargs["node_id"])
+
+    @patch("logistics.views.staff_api_views.staff_service.create_staff")
+    def test_staff_creation_rejects_invalid_role_node_pair(self, create_staff):
+        response = self.client.post(
+            "/api/people/staff/",
+            data=json.dumps({
+                "first_name": "Ada",
+                "ci": "123456 SC",
+                "email": "ada@example.test",
+                "password": "Z7#pQ2!vL9@xM4",
+                "is_admin": True,
+                "node_id": 3,
+                "primary_mobile": "70000000",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        create_staff.assert_not_called()
+
+    @patch(
+        "logistics.views.staff_api_views.staff_service.delete_staff",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se encontró el miembro activo del staff. "
+            "(52048) (SQLExecDirectW)",
+        ),
+    )
+    def test_missing_staff_maps_to_http_404(self, delete_staff):
+        response = self.client.delete("/api/people/staff/17/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], 52048)
+        delete_staff.assert_called_once_with(17)
+
+    @patch("logistics.views.staff_api_views.staff_service.list_staff")
+    def test_non_staff_user_cannot_read_staff_directory(self, list_staff):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-staff-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/people/staff/")
+
+        self.assertEqual(response.status_code, 403)
+        list_staff.assert_not_called()
+
+    @patch("logistics.views.staff_api_views.staff_service.list_staff_nodes")
+    def test_staff_node_options_endpoint(self, list_nodes):
+        list_nodes.return_value = [{"id": 3, "city_name": "Santa Cruz"}]
+
+        response = self.client.get("/api/people/staff/nodes/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), list_nodes.return_value)
+        list_nodes.assert_called_once_with()
+
+
+class CarsServiceTests(TestCase):
+    @patch("logistics.services.cars_service.execute_single_row")
+    def test_car_create_binds_all_fields(self, execute):
+        execute.return_value = {"plate": "1234ABC"}
+
+        result = cars_service.create_car(
+            plate=" 1234ABC ",
+            brand="Volvo",
+            model="FM",
+            color="Blue",
+            capacity="10 Toneladas",
+            car_owner_id=8,
+            driver_id=None,
+            in_maintenance=False,
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                "1234ABC",
+                "Volvo",
+                "FM",
+                "Blue",
+                "10 Toneladas",
+                8,
+                None,
+                False,
+            ],
+        )
+        self.assertEqual(result, {"plate": "1234ABC"})
+
+    @patch("logistics.services.cars_service.execute_single_row")
+    def test_assign_driver_binds_plate_and_driver_id(self, execute):
+        execute.return_value = {"plate": "1234ABC", "driver_id": 12}
+
+        result = cars_service.assign_car_driver("1234ABC", 12)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_car_assign_driver @plate=%s, @driver_id=%s",
+            ["1234ABC", 12],
+        )
+        self.assertEqual(result, execute.return_value)
+
+    def test_car_create_rejects_non_boolean_maintenance_flag(self):
+        with self.assertRaises(ValueError):
+            cars_service.create_car(
+                plate="1234ABC",
+                brand="Volvo",
+                model="FM",
+                color="Blue",
+                capacity="10 Toneladas",
+                car_owner_id=8,
+                in_maintenance="false",
+            )
+
+
+class CarsApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="cars-api-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch("logistics.views.cars_api_views.cars_service.create_car")
+    def test_car_creation_returns_plate(self, create_car):
+        create_car.return_value = {"plate": "1234ABC"}
+        response = self.client.post(
+            "/api/fleet/cars/",
+            data=json.dumps({
+                "plate": "1234ABC",
+                "brand": "Volvo",
+                "model": "FM",
+                "color": "Blue",
+                "capacity": "10 Toneladas",
+                "car_owner_id": 8,
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"plate": "1234ABC"})
+        self.assertFalse(create_car.call_args.kwargs["in_maintenance"])
+
+    @patch(
+        "logistics.views.cars_api_views.cars_service.assign_car_driver",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]El conductor ya está asignado a otro vehículo. "
+            "(53016) (SQLExecDirectW)",
+        ),
+    )
+    def test_driver_assigned_to_another_car_maps_to_http_409(
+        self,
+        assign_driver,
+    ):
+        response = self.client.post(
+            "/api/fleet/cars/1234ABC/assign-driver/",
+            data=json.dumps({"driver_id": 12}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], 53016)
+        assign_driver.assert_called_once_with("1234ABC", 12)
+
+    @patch("logistics.views.cars_api_views.cars_service.list_cars")
+    def test_non_staff_cannot_read_car_directory(self, list_cars):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-cars-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/fleet/cars/")
+
+        self.assertEqual(response.status_code, 403)
+        list_cars.assert_not_called()
+
+
+class ZonesServiceTests(TestCase):
+    @patch("logistics.services.zones_service.execute_single_row")
+    def test_zone_create_binds_all_fields(self, execute):
+        execute.return_value = {"zone_id": 25}
+
+        result = zones_service.create_zone(
+            zone_name="  Central ",
+            coverage_type_id=2,
+            description=" Urban core ",
+            base_fare="12.50",
+            latitude="-17.78",
+            longitude="-63.18",
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                "Central",
+                2,
+                "Urban core",
+                Decimal("12.50"),
+                "-17.78",
+                "-63.18",
+            ],
+        )
+        self.assertEqual(result, {"zone_id": 25})
+
+    @patch("logistics.services.zones_service.execute_single_result_set")
+    def test_coverage_type_options_use_active_catalog_rows(self, execute):
+        execute.return_value = [
+            {"coverage_type_id": 1, "coverage_type": "Anillo"}
+        ]
+
+        result = zones_service.list_coverage_types()
+
+        execute.assert_called_once_with(
+            "SELECT id AS coverage_type_id, description AS coverage_type "
+            "FROM dbo.coverage_type WHERE deleted_at IS NULL "
+            "ORDER BY description, id"
+        )
+        self.assertEqual(result, execute.return_value)
+
+    def test_zone_base_fare_rejects_out_of_range_values(self):
+        with self.assertRaises(ValueError):
+            zones_service.create_zone(
+                zone_name="Central",
+                coverage_type_id=2,
+                description="Urban core",
+                base_fare="-0.01",
+            )
+
+        with self.assertRaises(ValueError):
+            zones_service.create_zone(
+                zone_name="Central",
+                coverage_type_id=2,
+                description="Urban core",
+                base_fare="1.001",
+            )
+
+
+class ZonesApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="zones-api-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch("logistics.views.zones_api_views.zones_service.create_zone")
+    def test_zone_creation_returns_created_id(self, create_zone):
+        create_zone.return_value = {"zone_id": 25}
+        response = self.client.post(
+            "/api/geography/zones/",
+            data=json.dumps({
+                "zone_name": "Central",
+                "coverage_type_id": 2,
+                "description": "Urban core",
+                "base_fare": "12.50",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"zone_id": 25})
+        create_zone.assert_called_once()
+
+    @patch(
+        "logistics.views.zones_api_views.zones_service.delete_zone",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se puede dar de baja una zona con servicios "
+            "abiertos. (54007) (SQLExecDirectW)",
+        ),
+    )
+    def test_zone_with_open_services_maps_to_http_409(self, delete_zone):
+        response = self.client.delete("/api/geography/zones/25/")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], 54007)
+        delete_zone.assert_called_once_with(25)
+
+    @patch("logistics.views.zones_api_views.zones_service.list_zones")
+    def test_non_staff_cannot_read_zone_directory(self, list_zones):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-zones-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/geography/zones/")
+
+        self.assertEqual(response.status_code, 403)
+        list_zones.assert_not_called()
+
+
+class NodesServiceTests(TestCase):
+    @patch("logistics.services.nodes_service.sp_create_node")
+    def test_node_create_uses_identity_generated_by_sql(self, create_node):
+        create_node.return_value = {"node_id": 121}
+
+        result = nodes_service.create_node(
+            city_name="  Santa Cruz  ",
+            state=" Santa Cruz ",
+            latitude="-17.7833",
+            longitude="-63.1821",
+            listed=True,
+        )
+
+        create_node.assert_called_once_with(
+            "Santa Cruz",
+            "Santa Cruz",
+            -17.7833,
+            -63.1821,
+            True,
+        )
+        self.assertEqual(result, {"node_id": 121})
+
+    @patch("logistics.services.nodes_service.execute_single_row")
+    def test_node_update_binds_coordinates_and_id(self, execute):
+        execute.return_value = {"node_id": 4}
+
+        result = nodes_service.update_node(
+            4,
+            "Montero",
+            "Santa Cruz",
+            -17.3333,
+            -63.25,
+        )
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_node_update "
+            "@id=%s, @city_name=%s, @state=%s, @latitude=%s, @longitude=%s",
+            [4, "Montero", "Santa Cruz", -17.3333, -63.25],
+        )
+        self.assertEqual(result, {"node_id": 4})
+
+    @patch("logistics.services.nodes_service.execute_single_row")
+    def test_toggle_node_listed_binds_boolean(self, execute):
+        execute.return_value = {"node_id": 4, "listed": False}
+
+        result = nodes_service.toggle_node_listed(4, False)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_node_toggle_listed @id=%s, @listed=%s",
+            [4, False],
+        )
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.nodes_service.sp_delete_node", return_value=2)
+    def test_node_delete_maps_not_found_status(self, delete_node):
+        with self.assertRaises(nodes_service.NodeNotFoundError):
+            nodes_service.delete_node(404)
+        delete_node.assert_called_once_with(404)
+
+    def test_node_create_rejects_out_of_range_coordinates(self):
+        with self.assertRaises(ValueError):
+            nodes_service.create_node(
+                "Somewhere",
+                "Santa Cruz",
+                -91,
+                -63,
+            )
+
+    @patch("logistics.services.nodes_service.execute_single_result_set")
+    def test_listed_nodes_uses_table_valued_function(self, execute):
+        execute.return_value = [{"id": 1, "listed": True}]
+
+        result = nodes_service.list_listed_nodes()
+
+        execute.assert_called_once_with(
+            "SELECT id, city_name, state, latitude, longitude, listed "
+            "FROM dbo.fn_nodes_get_listed() ORDER BY state, city_name, id"
+        )
+        self.assertEqual(result, execute.return_value)
+
+
+class NodesApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nodes-api-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch("logistics.views.nodes_api_views.nodes_service.create_node")
+    def test_node_creation_returns_sql_generated_id(self, create_node):
+        create_node.return_value = {"node_id": 121}
+        response = self.client.post(
+            "/api/geography/nodes/",
+            data=json.dumps({
+                "city_name": "Santa Cruz",
+                "state": "Santa Cruz",
+                "latitude": -17.7833,
+                "longitude": -63.1821,
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {"node_id": 121})
+        self.assertFalse(create_node.call_args.kwargs["listed"])
+
+    @patch(
+        "logistics.views.nodes_api_views.nodes_service.toggle_node_listed",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se encontró la ciudad activa indicada. "
+            "(54011) (SQLExecDirectW)",
+        ),
+    )
+    def test_missing_node_for_listed_toggle_maps_to_http_404(self, toggle_node):
+        response = self.client.patch(
+            "/api/geography/nodes/404/listed/",
+            data=json.dumps({"listed": True}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], 54011)
+        toggle_node.assert_called_once_with(404, True)
+
+    @patch("logistics.views.nodes_api_views.nodes_service.list_nodes")
+    def test_non_staff_cannot_read_nodes(self, list_nodes):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-nodes-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/geography/nodes/")
+
+        self.assertEqual(response.status_code, 403)
+        list_nodes.assert_not_called()
+
+
+class RoutesServiceTests(TestCase):
+    @patch("logistics.services.routes_service.execute_single_row")
+    def test_create_edge_binds_validated_values(self, execute):
+        from datetime import time
+
+        execute.return_value = {"origin_node": 1, "destination_node": 2}
+        result = routes_service.create_edge(
+            origin_node=1,
+            destination_node=2,
+            range_km="12.50",
+            time_lapse=time(1, 15),
+            gas_cost="7.25",
+            cash_cost="3.00",
+            locked_road=False,
+            google_json={"directions": {"overview_polyline": "encoded"}},
+        )
+
+        self.assertEqual(
+            execute.call_args.args[1],
+            [
+                1,
+                2,
+                Decimal("12.50"),
+                time(1, 15),
+                Decimal("7.25"),
+                Decimal("3.00"),
+                False,
+                '{"directions":{"overview_polyline":"encoded"}}',
+            ],
+        )
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.routes_service.execute_single_result_set")
+    def test_edge_detail_groups_route_legs_with_edge(self, execute):
+        execute.return_value = [
+            {
+                "origin_node": 1,
+                "origin_city": "A",
+                "destination_node": 2,
+                "destination_city": "B",
+                "range_km": Decimal("12"),
+                "time_lapse": "00:20:00",
+                "gas_cost": Decimal("5"),
+                "cash_cost": Decimal("2"),
+                "total_cost": Decimal("7"),
+                "locked_road": False,
+                "google_json": "{}",
+                "leg": "Ida",
+                "route_found": True,
+                "leg_range_km": Decimal("12"),
+                "leg_time_lapse": "00:20:00",
+                "leg_gas_cost": Decimal("5"),
+                "leg_cash_cost": Decimal("2"),
+                "leg_total_cost": Decimal("7"),
+                "leg_locked_road": False,
+            }
+        ]
+
+        result = routes_service.get_edge(1, 2)
+
+        self.assertEqual(result["edge"]["origin_node"], 1)
+        self.assertEqual(result["direct_route_costs"][0]["leg"], "Ida")
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_edge_get @origin_node=%s, @destination_node=%s",
+            [1, 2],
+        )
+
+    @patch("logistics.services.routes_service.execute_result_sets")
+    def test_optimal_route_maps_summary_and_segments(self, execute):
+        execute.return_value = [
+            [{"origin_node": 1, "destination_node": 3, "total_cost": Decimal("9")}],
+            [{"step": 1, "origin_node": 1, "destination_node": 3}],
+        ]
+
+        result = routes_service.calculate_optimal_route(1, 3, 5000)
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_route_calculate_optimal "
+            "@origin_node=%s, @destination_node=%s, @weight_grams=%s",
+            [1, 3, 5000],
+        )
+        self.assertEqual(result["summary"], execute.return_value[0][0])
+        self.assertEqual(result["segments"], execute.return_value[1])
+
+    def test_optimal_route_rejects_bad_weight_and_same_node(self):
+        with self.assertRaises(ValueError):
+            routes_service.calculate_optimal_route(1, 2, 30001)
+        with self.assertRaises(ValueError):
+            routes_service.calculate_optimal_route(1, 1, 1000)
+
+    def test_edge_rejects_invalid_json_and_negative_cost(self):
+        from datetime import time
+
+        with self.assertRaises(ValueError):
+            routes_service.create_edge(
+                1, 2, 1, time(0, 1), 0, 0, google_json="{invalid"
+            )
+        with self.assertRaises(ValueError):
+            routes_service.create_edge(
+                1, 2, 1, time(0, 1), -1, 0
+            )
+
+
+class RoutesApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="routes-api-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch(
+        "logistics.views.routes_api_views.routes_service."
+        "calculate_optimal_route"
+    )
+    def test_calculate_route_returns_two_dataset_contract(self, calculate):
+        calculate.return_value = {
+            "summary": {"total_cost": "9.00"},
+            "segments": [{"step": 1}],
+        }
+        response = self.client.post(
+            "/api/geography/routes/calculate/",
+            data=json.dumps({
+                "origin_node": 1,
+                "destination_node": 3,
+                "weight_grams": 5000,
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), calculate.return_value)
+        calculate.assert_called_once_with(
+            origin_node=1,
+            destination_node=3,
+            weight_grams=5000,
+        )
+
+    @patch(
+        "logistics.views.routes_api_views.routes_service.create_edge"
+    )
+    def test_edge_creation_parses_iso_time_and_json(self, create_edge):
+        create_edge.return_value = {"origin_node": 1, "destination_node": 2}
+        response = self.client.post(
+            "/api/geography/routes/",
+            data=json.dumps({
+                "origin_node": 1,
+                "destination_node": 2,
+                "range_km": "12.50",
+                "time_lapse": "01:15:00",
+                "gas_cost": "7.25",
+                "cash_cost": "3.00",
+                "google_json": {"directions": {}},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), create_edge.return_value)
+        self.assertEqual(
+            create_edge.call_args.kwargs["google_json"],
+            {"directions": {}},
+        )
+
+    @patch(
+        "logistics.views.routes_api_views.routes_service.delete_edge",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se encontró el tramo activo indicado. "
+            "(54026) (SQLExecDirectW)",
+        ),
+    )
+    def test_missing_edge_maps_to_http_404(self, delete_edge):
+        response = self.client.delete("/api/geography/routes/1/2/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], 54026)
+        delete_edge.assert_called_once_with(1, 2)
+
+    @patch("logistics.views.routes_api_views.routes_service.list_edges")
+    def test_non_staff_cannot_read_routes(self, list_edges):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-routes-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/geography/routes/")
+
+        self.assertEqual(response.status_code, 403)
+        list_edges.assert_not_called()
+
+
+class AuditLogServiceTests(TestCase):
+    @patch("logistics.services.audit_log_service.execute_result_sets")
+    def test_list_audit_events_binds_filters_and_maps_two_result_sets(
+        self,
+        execute,
+    ):
+        from_date = datetime(2026, 11, 1).date()
+        to_date = datetime(2026, 11, 28).date()
+        execute.return_value = [
+            [{"total_records": 12}],
+            [{"id": 8, "event_type": "TRIGGER"}],
+        ]
+
+        result = audit_log_service.list_audit_events(
+            from_date=from_date,
+            to_date=to_date,
+            event_type="TRIGGER",
+            actor_name=" staff ",
+            page_number=2,
+            page_size=5,
+        )
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_audit_log_list "
+            "@from_date=%s, @to_date=%s, @event_type=%s, @actor_name=%s, "
+            "@page_number=%s, @page_size=%s",
+            [from_date, to_date, "TRIGGER", "staff", 2, 5],
+        )
+        self.assertEqual(result["total_records"], 12)
+        self.assertEqual(result["results"], execute.return_value[1])
+
+    @patch(
+        "logistics.services.audit_log_service.execute_result_sets",
+        return_value=[[{"total_records": 0}]],
+    )
+    def test_list_audit_events_rejects_unexpected_result_set_count(
+        self,
+        execute,
+    ):
+        with self.assertRaises(sql_result_service.SqlResultShapeError):
+            audit_log_service.list_audit_events()
+
+        execute.assert_called_once()
+
+    @patch("logistics.services.audit_log_service.execute_result_sets")
+    def test_kpis_maps_global_row_and_event_distribution(self, execute):
+        execute.return_value = [
+            [{"events_today": 4, "active_sessions": 2}],
+            [{"event_type": "TRIGGER", "event_count": 3}],
+        ]
+
+        result = audit_log_service.get_audit_log_kpis()
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_audit_log_get_kpis"
+        )
+        self.assertEqual(result["kpis"], execute.return_value[0][0])
+        self.assertEqual(result["event_types"], execute.return_value[1])
+
+    @patch("logistics.services.audit_log_service.execute_single_result_set")
+    def test_user_list_uses_database_procedure(self, execute):
+        execute.return_value = [{"actor_name": "staff"}]
+
+        result = audit_log_service.list_audit_log_users()
+
+        execute.assert_called_once_with("EXEC dbo.sp_audit_log_get_users")
+        self.assertEqual(result, execute.return_value)
+
+    @patch("logistics.services.audit_log_service.execute_single_result_set")
+    @patch("logistics.services.audit_log_service.execute_single_row")
+    def test_detail_and_export_use_parameterized_procedures(
+        self,
+        execute_single_row,
+        execute_single_result_set,
+    ):
+        execute_single_row.return_value = {"id": 21}
+        execute_single_result_set.return_value = [{"id": 21}]
+
+        detail = audit_log_service.get_audit_event(21)
+        execute_single_row.assert_called_once_with(
+            "EXEC dbo.sp_audit_log_get_by_id @audit_log_id=%s",
+            [21],
+        )
+
+        from_date = datetime(2026, 11, 1).date()
+        to_date = datetime(2026, 11, 28).date()
+        audit_log_service.export_audit_events(
+            from_date=from_date,
+            to_date=to_date,
+            event_type="ALL",
+            actor_name=" staff ",
+        )
+        execute_single_result_set.assert_called_once_with(
+            "EXEC dbo.sp_audit_log_export_data "
+            "@from_date=%s, @to_date=%s, @event_type=%s, @actor_name=%s",
+            [from_date, to_date, "ALL", "staff"],
+        )
+        self.assertEqual(detail, {"id": 21})
+
+    @patch("logistics.services.audit_log_service.execute_single_row")
+    def test_record_event_sends_sanitized_json_as_sql_parameters(self, execute):
+        execute.return_value = {"audit_log_id": 33}
+
+        result = audit_log_service.record_audit_event(
+            " ERROR ",
+            action_name=" Request failed ",
+            is_critical=True,
+            context_json={"safe": True},
+            old_values={"name": "before"},
+        )
+
+        execute.assert_called_once_with(
+            "EXEC dbo.sp_audit_log_record_event "
+            "@event_type=%s, @action_name=%s, @table_name=%s, @operation=%s, "
+            "@row_id=%s, @result_status=%s, @is_critical=%s, "
+            "@actor_name=%s, @actor_id=%s, @ip_address=%s, "
+            "@context_json=%s, @trigger_chain=%s, @old_values=%s, "
+            "@new_values=%s",
+            [
+                "ERROR",
+                "Request failed",
+                None,
+                None,
+                None,
+                "OK",
+                True,
+                None,
+                None,
+                None,
+                '{"safe":true}',
+                None,
+                '{"name":"before"}',
+                None,
+            ],
+        )
+        self.assertEqual(result, {"audit_log_id": 33})
+
+    def test_audit_filters_and_event_values_are_validated(self):
+        with self.assertRaises(ValueError):
+            audit_log_service.list_audit_events(
+                from_date=datetime(2026, 11, 29).date(),
+                to_date=datetime(2026, 11, 28).date(),
+            )
+        with self.assertRaises(ValueError):
+            audit_log_service.list_audit_events(page_size=501)
+        with self.assertRaises(ValueError):
+            audit_log_service.get_audit_event(True)
+        with self.assertRaises(ValueError):
+            audit_log_service.record_audit_event(
+                "ERROR",
+                context_json={"invalid": float("nan")},
+            )
+
+
+class AuditLogApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="audit-api-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    @patch("logistics.views.audit_log_api_views.audit_log_service.list_audit_events")
+    def test_list_endpoint_parses_filters_and_returns_pagination(
+        self,
+        list_events,
+    ):
+        list_events.return_value = {
+            "total_records": 1,
+            "results": [{"id": 7, "event_type": "TRIGGER"}],
+        }
+
+        response = self.client.get(
+            "/api/system/audit-log/"
+            "?from_date=2026-11-01&to_date=2026-11-28"
+            "&event_type=TRIGGER&actor_name=staff&page_number=2&page_size=5"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), list_events.return_value)
+        self.assertEqual(list_events.call_args.kwargs["page_number"], 2)
+        self.assertEqual(list_events.call_args.kwargs["page_size"], 5)
+
+    @patch("logistics.views.audit_log_api_views.audit_log_service.get_audit_log_kpis")
+    @patch("logistics.views.audit_log_api_views.audit_log_service.list_audit_log_users")
+    def test_kpis_and_user_endpoints(self, list_users, get_kpis):
+        get_kpis.return_value = {"kpis": {"events_today": 4}, "event_types": []}
+        list_users.return_value = [{"actor_name": "staff"}]
+
+        kpis_response = self.client.get("/api/system/audit-log/kpis/")
+        users_response = self.client.get("/api/system/audit-log/users/")
+
+        self.assertEqual(kpis_response.status_code, 200)
+        self.assertEqual(kpis_response.json(), get_kpis.return_value)
+        self.assertEqual(users_response.status_code, 200)
+        self.assertEqual(users_response.json(), list_users.return_value)
+
+    @patch(
+        "logistics.views.audit_log_api_views.audit_log_service.get_audit_event",
+        side_effect=ProgrammingError(
+            "42000",
+            "[42000] [Microsoft][ODBC Driver 18 for SQL Server]"
+            "[SQL Server]No se encontró el evento de auditoría indicado. "
+            "(57005) (SQLExecDirectW)",
+        ),
+    )
+    def test_missing_audit_event_maps_to_http_404(self, get_event):
+        response = self.client.get("/api/system/audit-log/999999/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], 57005)
+        get_event.assert_called_once_with(999999)
+
+    @patch(
+        "logistics.views.audit_log_api_views.audit_log_service.list_audit_events"
+    )
+    def test_non_staff_cannot_read_audit_data(self, list_events):
+        self.client.logout()
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="nonstaff-audit-test",
+            password="test-password",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get("/api/system/audit-log/")
+
+        self.assertEqual(response.status_code, 403)
+        list_events.assert_not_called()
+
+    @patch(
+        "logistics.views.audit_log_api_views.audit_log_service.export_audit_events"
+    )
+    def test_exports_all_supported_formats_and_safe_spreadsheet_values(
+        self,
+        export_events,
+    ):
+        export_events.return_value = [{
+            "id": 1,
+            "changed_at": datetime(2026, 11, 28, 12, 0),
+            "event_type": "AUTH",
+            "action_name": "login",
+            "actor_name": "=HYPERLINK(\"bad\")",
+            "is_critical": False,
+            "context_json": "{}",
+        }]
+
+        for export_format in ("csv", "xlsx", "json", "pdf"):
+            response = self.client.get(
+                "/api/system/audit-log/export/",
+                {"format": export_format},
+            )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(
+                'filename="audit-log.{}"'.format(export_format),
+                response["Content-Disposition"],
+            )
+            if export_format == "csv":
+                self.assertIn(
+                    "'=HYPERLINK",
+                    response.content.decode("utf-8-sig"),
+                )
+            elif export_format == "xlsx":
+                from io import BytesIO
+                from openpyxl import load_workbook
+
+                workbook = load_workbook(
+                    BytesIO(response.content),
+                    read_only=True,
+                )
+                self.assertEqual(
+                    workbook.active["H2"].value,
+                    "'=HYPERLINK(\"bad\")",
+                )
+            elif export_format == "json":
+                self.assertEqual(
+                    json.loads(response.content)[0]["actor_name"],
+                    '=HYPERLINK("bad")',
+                )
+            else:
+                self.assertTrue(response.content.startswith(b"%PDF-"))
+
+    @patch(
+        "logistics.views.audit_log_api_views.audit_log_service.export_audit_events"
+    )
+    def test_export_rejects_unsupported_format_before_query(self, export_events):
+        response = self.client.get(
+            "/api/system/audit-log/export/?format=doc"
+        )
+
+        self.assertEqual(response.status_code, 400)
+        export_events.assert_not_called()

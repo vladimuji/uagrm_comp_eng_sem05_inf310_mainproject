@@ -1,6 +1,8 @@
 """SQL Server access for cargo-service operations."""
 
 from logistics.services.sql_result_service import (
+    SqlResultShapeError,
+    execute_result_sets,
     execute_single_result_set,
     execute_single_row,
 )
@@ -157,6 +159,21 @@ def list_zones_for_cargo_service():
 
 def list_service_statuses():
     return execute_single_result_set("EXEC dbo.sp_service_status_list")
+
+
+def get_service_status_kpis():
+    return execute_single_row("EXEC dbo.sp_service_status_get_kpis")
+
+
+def get_service_status_flow():
+    result_sets = execute_result_sets("EXEC dbo.sp_service_status_get_flow")
+    if len(result_sets) != 2:
+        raise SqlResultShapeError(
+            "Expected two service-status flow result sets; "
+            "received {}.".format(len(result_sets))
+        )
+    statuses, transitions = result_sets
+    return {"statuses": statuses, "transitions": transitions}
 
 
 def list_available_drivers(date_time):

@@ -306,6 +306,16 @@ class CargoServiceStatusesApiView(CargoServicesApiView):
         return cargo_services_service.list_service_statuses()
 
 
+class ServiceStatusKpisApiView(CargoServicesApiView):
+    def get_data(self, request):
+        return cargo_services_service.get_service_status_kpis()
+
+
+class ServiceStatusFlowApiView(CargoServicesApiView):
+    def get_data(self, request):
+        return cargo_services_service.get_service_status_flow()
+
+
 class AvailableDriversApiView(CargoServicesApiView):
     def get_data(self, request):
         date_time = _parse_datetime(

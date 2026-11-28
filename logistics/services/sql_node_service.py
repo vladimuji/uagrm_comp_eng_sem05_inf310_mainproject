@@ -37,6 +37,20 @@ def sp_insert_node(node_id, city_name=None, state=None,
         return row[0] if row else STATUS_OK
 
 
+def sp_create_node(city_name, state, latitude, longitude, listed=False):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "EXEC dbo.sp_insert_node @city_name=%s, @state=%s, "
+            "@latitude=%s, @longitude=%s, @listed=%s",
+            [city_name, state, latitude, longitude, listed],
+        )
+        row = cursor.fetchone()
+        if row is None:
+            return None
+        columns = [column[0] for column in cursor.description]
+        return dict(zip(columns, row))
+
+
 def sp_delete_node(node_id):
     with connection.cursor() as cursor:
         cursor.execute("EXEC dbo.sp_delete_node @id=%s", [node_id])
