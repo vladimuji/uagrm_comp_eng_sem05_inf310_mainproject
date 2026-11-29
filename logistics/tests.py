@@ -579,6 +579,22 @@ class DashboardApiTests(TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.json(), {"error": "Authentication required"})
 
+    def test_dashboard_template_exposes_data_endpoints_and_script(self):
+        response = self.client.get("/dashboard/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/dashboard/kpis/",
+            "/api/dashboard/fleet-availability/",
+            "/api/dashboard/pending-balances/",
+            "/api/dashboard/revenue-by-month/",
+            "/api/dashboard/services-by-type/",
+            "/api/dashboard/recent-services/",
+            "/api/graph/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(response, "logistics/admin/js/dashboard.js")
+
     @patch(
         "logistics.views.dashboard_api_views.dashboard_service."
         "get_fleet_availability"
@@ -715,6 +731,25 @@ class CargoServicesApiTests(TestCase):
             password="test-password",
         )
         self.client.force_login(user)
+
+    def test_cargo_services_template_exposes_api_urls_and_csrf_token(self):
+        response = self.client.get("/dashboard/operations/cargo-services/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/operations/cargo-services/",
+            "/api/operations/cargo-services/kpis/",
+            "/api/operations/cargo-services/customers/",
+            "/api/operations/cargo-services/zones/",
+            "/api/operations/cargo-services/statuses/",
+            "/api/operations/cargo-services/drivers/available/",
+            "/api/operations/cargo-services/suggest-price/",
+            "/api/dashboard/services-by-type/",
+            "/api/graph/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(response, "logistics/admin/js/cargo_services.js")
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
 
     @patch(
         "logistics.views.cargo_services_api_views."

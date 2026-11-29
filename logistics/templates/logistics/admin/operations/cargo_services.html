@@ -3,11 +3,26 @@
 
 {% block title %}Servicios de Transporte{% endblock %}
 
-{% block extra_head %}
-<link href="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.css' %}" rel="stylesheet">
-{% endblock %}
-
 {% block content %}
+<div
+  id="cargo-service-api-urls"
+  class="d-none"
+  data-kpis-url="{% url 'cargo-service-kpis-api' %}"
+  data-list-url="{% url 'cargo-service-list-create-api' %}"
+  data-create-url="{% url 'cargo-service-list-create-api' %}"
+  data-customers-url="{% url 'cargo-service-customers-api' %}"
+  data-zones-url="{% url 'cargo-service-zones-api' %}"
+  data-types-url="{% url 'dashboard-services-by-type-api' %}"
+  data-statuses-url="{% url 'cargo-service-statuses-api' %}"
+  data-available-drivers-url="{% url 'cargo-service-drivers-available-api' %}"
+  data-suggest-price-url="{% url 'cargo-service-suggest-price-api' %}"
+  data-nodes-url="{% url 'graph-api' %}"
+  data-detail-url-template="{% url 'cargo-service-detail-api' 0 %}"
+  data-assign-url-template="{% url 'cargo-service-assign-driver-api' 0 %}"
+  data-status-url-template="{% url 'cargo-service-change-status-api' 0 %}">
+</div>
+<div id="cargo-service-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
@@ -34,8 +49,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Servicios (Mes)</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">128 Fletes</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-arrow-up"></i> 14% vs mes pasado</span>
+            <div id="cargo-kpi-total" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-muted">Servicios registrados este mes</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-truck-loading fa-2x text-gray-300"></i>
@@ -52,8 +67,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">En Tránsito</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">15 Activos</div>
-            <span class="text-xs text-info font-weight-bold">Monitoreo en curso</span>
+            <div id="cargo-kpi-transit" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-info font-weight-bold">Servicios actualmente en tránsito</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-shipping-fast fa-2x text-gray-300"></i>
@@ -70,8 +85,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pendientes / Por Asignar</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">6 Solicitudes</div>
-            <span class="text-xs text-danger font-weight-bold">Requieren chofer</span>
+            <div id="cargo-kpi-pending" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-danger font-weight-bold">Pendientes sin conductor</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-clock fa-2x text-gray-300"></i>
@@ -88,8 +103,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Entregados con Éxito</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">107 Fletes</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-check-circle"></i> 98% satisfacción</span>
+            <div id="cargo-kpi-delivered" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-success font-weight-bold">Servicios completados este mes</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-check-double fa-2x text-gray-300"></i>
@@ -113,14 +128,50 @@
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownServicesMenu">
         <div class="dropdown-header">Filtros rápidos:</div>
-        <a class="dropdown-item" href="#">Ver solo "En Tránsito"</a>
-        <a class="dropdown-item" href="#">Ver solo "Pendientes"</a>
+        <a class="dropdown-item" href="#" data-quick-status="En Tránsito">Ver solo "En Tránsito"</a>
+        <a class="dropdown-item" href="#" data-quick-status="Pendiente">Ver solo "Pendientes"</a>
+        <a class="dropdown-item" href="#" data-quick-status="">Quitar filtro de estado</a>
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Exportar Excel</a>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">Exportar Excel (no disponible)</span>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <form id="cargo-service-filters" class="border rounded p-3 mb-3">
+      <div class="form-row align-items-end">
+        <div class="form-group col-md-2">
+          <label for="filter-date-from" class="small font-weight-bold">Desde</label>
+          <input type="date" id="filter-date-from" class="form-control form-control-sm">
+        </div>
+        <div class="form-group col-md-2">
+          <label for="filter-date-to" class="small font-weight-bold">Hasta</label>
+          <input type="date" id="filter-date-to" class="form-control form-control-sm">
+        </div>
+        <div class="form-group col-md-3">
+          <label for="filter-customer" class="small font-weight-bold">Cliente</label>
+          <select id="filter-customer" class="form-control form-control-sm">
+            <option value="">Todos los clientes</option>
+          </select>
+        </div>
+        <div class="form-group col-md-2">
+          <label for="filter-status" class="small font-weight-bold">Estado</label>
+          <select id="filter-status" class="form-control form-control-sm">
+            <option value="">Todos los estados</option>
+          </select>
+        </div>
+        <div class="form-group col-md-2">
+          <label for="filter-driver" class="small font-weight-bold">ID conductor</label>
+          <input type="number" id="filter-driver" class="form-control form-control-sm" min="1" step="1" placeholder="Opcional">
+        </div>
+        <div class="form-group col-md-1 mb-3">
+          <button type="submit" class="btn btn-primary btn-sm btn-block" aria-label="Aplicar filtros">
+            <i class="fas fa-search"></i>
+          </button>
+        </div>
+      </div>
+      <button type="button" id="clear-cargo-filters" class="btn btn-link btn-sm p-0">Limpiar filtros</button>
+    </form>
+
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTableServices" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -136,158 +187,23 @@
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td class="font-weight-bold">#1024</td>
-            <td>20/11/2026 <small class="text-muted d-block">08:30 AM</small></td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Roberto Suárez</div>
-              <small class="text-muted"><i class="fas fa-phone-alt"></i> 77012345</small>
-            </td>
-            <td>Mudanza de dpto. 3 hab. (muebles y electrodomésticos)</td>
-            <td>
-              <span class="badge badge-light border d-block text-left mb-1"><i class="fas fa-map-marker-alt text-danger mr-1"></i>4to Anillo y San Martín</span>
-              <span class="badge badge-light border d-block text-left"><i class="fas fa-flag-checkered text-success mr-1"></i>Equipetrol Norte #120</span>
-            </td>
-            <td>
-              Carlos Mamani
-              <span class="badge badge-dark d-block mt-1">2345-TXZ (Volvo F12)</span>
-            </td>
-            <td class="font-weight-bold text-success">Bs. 350.00</td>
-            <td><span class="badge badge-success px-2 py-1">Entregado</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle" data-toggle="modal" data-target="#modalServiceDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Cancelar">
-                <i class="fas fa-times"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#1023</td>
-            <td>20/11/2026 <small class="text-muted d-block">10:00 AM</small></td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Distribuidora Oriental</div>
-              <small class="text-muted"><i class="fas fa-phone-alt"></i> 76098765</small>
-            </td>
-            <td>40 Cajas de insumos industriales (2.5 Toneladas)</td>
-            <td>
-              <span class="badge badge-light border d-block text-left mb-1"><i class="fas fa-map-marker-alt text-danger mr-1"></i>Parque Industrial Mz. 14</span>
-              <span class="badge badge-light border d-block text-left"><i class="fas fa-flag-checkered text-success mr-1"></i>Plan 3000, Av. Paurito</span>
-            </td>
-            <td>
-              Jorge Mendoza
-              <span class="badge badge-dark d-block mt-1">1890-BBD (Mercedes 1620)</span>
-            </td>
-            <td class="font-weight-bold text-success">Bs. 520.00</td>
-            <td><span class="badge badge-primary px-2 py-1">En Tránsito</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle" data-toggle="modal" data-target="#modalServiceDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Cancelar">
-                <i class="fas fa-times"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#1022</td>
-            <td>21/11/2026 <small class="text-muted d-block">07:00 AM</small></td>
-            <td>
-              <div class="font-weight-bold text-gray-800">María René Peña</div>
-              <small class="text-muted"><i class="fas fa-phone-alt"></i> 70089123</small>
-            </td>
-            <td>Traslado interurbano de muebles rústicos y cajas</td>
-            <td>
-              <span class="badge badge-light border d-block text-left mb-1"><i class="fas fa-map-marker-alt text-danger mr-1"></i>Santa Cruz (2do Anillo)</span>
-              <span class="badge badge-light border d-block text-left"><i class="fas fa-flag-checkered text-success mr-1"></i>Montero (Plaza Principal)</span>
-            </td>
-            <td>
-              Hugo Banegas
-              <span class="badge badge-dark d-block mt-1">3112-PLK (Isuzu Forward)</span>
-            </td>
-            <td class="font-weight-bold text-success">Bs. 800.00</td>
-            <td><span class="badge badge-warning text-white px-2 py-1">Asignado</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Cancelar">
-                <i class="fas fa-times"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#1021</td>
-            <td>21/11/2026 <small class="text-muted d-block">02:30 PM</small></td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Constructora del Este</div>
-              <small class="text-muted"><i class="fas fa-phone-alt"></i> 77345678</small>
-            </td>
-            <td>Bolsas de estuco y herramientas pesadas</td>
-            <td>
-              <span class="badge badge-light border d-block text-left mb-1"><i class="fas fa-map-marker-alt text-danger mr-1"></i>Km 9 Doble Vía La Guardia</span>
-              <span class="badge badge-light border d-block text-left"><i class="fas fa-flag-checkered text-success mr-1"></i>Warnes, Zona Satélite</span>
-            </td>
-            <td>
-              <span class="text-danger small font-weight-bold"><i class="fas fa-exclamation-circle mr-1"></i>Sin asignar</span>
-            </td>
-            <td class="font-weight-bold text-success">Bs. 650.00</td>
-            <td><span class="badge badge-secondary px-2 py-1">Pendiente</span></td>
-            <td class="text-center">
-              <button class="btn btn-primary btn-circle btn-sm mr-1" title="Asignar Conductor">
-                <i class="fas fa-user-check"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Cancelar">
-                <i class="fas fa-times"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#1020</td>
-            <td>19/11/2026 <small class="text-muted d-block">03:00 PM</small></td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Ferretería Central</div>
-              <small class="text-muted"><i class="fas fa-phone-alt"></i> 71034567</small>
-            </td>
-            <td>Tubos PVC, barras de fierro y perfiles metálicos</td>
-            <td>
-              <span class="badge badge-light border d-block text-left mb-1"><i class="fas fa-map-marker-alt text-danger mr-1"></i>Villa 1ro de Mayo</span>
-              <span class="badge badge-light border d-block text-left"><i class="fas fa-flag-checkered text-success mr-1"></i>2do Anillo y Av. Busch</span>
-            </td>
-            <td>
-              Carlos Mamani
-              <span class="badge badge-dark d-block mt-1">2345-TXZ (Volvo F12)</span>
-            </td>
-            <td class="font-weight-bold text-success">Bs. 280.00</td>
-            <td><span class="badge badge-success px-2 py-1">Entregado</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Cancelar">
-                <i class="fas fa-times"></i>
-              </button>
-            </td>
-          </tr>
+        <tbody id="cargo-services-rows">
+          <tr><td colspan="9" class="text-center text-muted py-4">Cargando servicios...</td></tr>
         </tbody>
       </table>
+    </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mt-3">
+      <div id="cargo-services-page-info" class="small text-muted" aria-live="polite">Cargando...</div>
+      <div class="d-flex align-items-center">
+        <label for="cargo-services-page-size" class="small text-muted mb-0 mr-2">Filas:</label>
+        <select id="cargo-services-page-size" class="form-control form-control-sm mr-3" style="width:auto">
+          <option value="10">10</option>
+          <option value="20" selected>20</option>
+          <option value="50">50</option>
+        </select>
+        <button type="button" id="cargo-services-previous" class="btn btn-outline-primary btn-sm mr-1" disabled>Anterior</button>
+        <button type="button" id="cargo-services-next" class="btn btn-outline-primary btn-sm" disabled>Siguiente</button>
+      </div>
     </div>
   </div>
 </div>
@@ -302,73 +218,95 @@
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="new-service-form">
         <div class="modal-body">
+          <div id="new-service-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Cliente Solicitante <span class="text-danger">*</span></label>
-              <select class="form-control" required>
-                <option value="">-- Seleccionar Cliente --</option>
-                <option value="1">Roberto Suárez Aguilera (CI: 4789214 SC)</option>
-                <option value="2">Distribuidora Oriental S.R.L.</option>
-                <option value="3">Ferretería Central</option>
-                <option value="4">María René Peña</option>
-                <option value="5">Constructora del Este S.A.</option>
+              <label for="new-service-customer" class="font-weight-bold small text-gray-700">Cliente Solicitante <span class="text-danger">*</span></label>
+              <select id="new-service-customer" name="customer_id" class="form-control" required>
+                <option value="">Cargando clientes...</option>
               </select>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Zona Geográfica de Cobertura <span class="text-danger">*</span></label>
-              <select class="form-control" required>
-                <option value="1">Santa Cruz de la Sierra (Radio Urbano)</option>
-                <option value="2">Montero</option>
-                <option value="3">Warnes</option>
-                <option value="4">Ruta Interdepartamental (Cochabamba / La Paz / Sucre)</option>
+              <label for="new-service-zone" class="font-weight-bold small text-gray-700">Zona Geográfica de Cobertura <span class="text-danger">*</span></label>
+              <select id="new-service-zone" name="zone_id" class="form-control" required>
+                <option value="">Cargando zonas...</option>
               </select>
+            </div>
+            <div class="col-md-6 form-group">
+              <label for="new-service-type" class="font-weight-bold small text-gray-700">Tipo de Carga <span class="text-danger">*</span></label>
+              <select id="new-service-type" name="cargo_type_id" class="form-control" required>
+                <option value="">Cargando tipos...</option>
+              </select>
+            </div>
+            <div class="col-md-6 form-group">
+              <label for="new-service-driver" class="font-weight-bold small text-gray-700">Conductor y Camión (opcional)</label>
+              <select id="new-service-driver" name="driver_id" class="form-control" disabled>
+                <option value="">Selecciona fecha y hora primero</option>
+              </select>
+              <small class="form-text text-muted">Solo se mostrarán conductores disponibles para el horario seleccionado.</small>
             </div>
           </div>
 
           <div class="form-group">
-            <label class="font-weight-bold small text-gray-700">Detalle de la Carga / Mudanza <span class="text-danger">*</span></label>
-            <textarea class="form-control" rows="2" placeholder="Especificar tipo de carga, volumen aproximado, peso o inventario de muebles..." required></textarea>
+            <label for="new-service-detail" class="font-weight-bold small text-gray-700">Detalle de la Carga / Mudanza <span class="text-danger">*</span></label>
+            <textarea id="new-service-detail" name="cargo_detail" class="form-control" rows="2" maxlength="200" placeholder="Especificar tipo de carga, volumen aproximado, peso o inventario de muebles..." required></textarea>
           </div>
 
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Dirección de Origen (Recojo) <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 4to Anillo y Av. San Martín #230" required>
+              <label for="new-service-origin" class="font-weight-bold small text-gray-700">Dirección de Origen (Recojo) <span class="text-danger">*</span></label>
+              <input type="text" id="new-service-origin" name="origin" maxlength="100" class="form-control" placeholder="Ej. 4to Anillo y Av. San Martín #230" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Dirección de Destino (Entrega) <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Barrio Equipetrol Norte, Calle 8" required>
+              <label for="new-service-destination" class="font-weight-bold small text-gray-700">Dirección de Destino (Entrega) <span class="text-danger">*</span></label>
+              <input type="text" id="new-service-destination" name="destination" maxlength="100" class="form-control" placeholder="Ej. Barrio Equipetrol Norte, Calle 8" required>
+            </div>
+          </div>
+
+          <div class="card bg-light border-0 mb-3">
+            <div class="card-body py-2">
+              <div class="small font-weight-bold mb-2">Ciudades de referencia para sugerir el precio (opcional)</div>
+              <div class="form-row">
+                <div class="form-group col-md-5 mb-2">
+                  <label for="new-service-origin-node" class="small">Ciudad de origen</label>
+                  <select id="new-service-origin-node" class="form-control form-control-sm">
+                    <option value="">Seleccionar ciudad</option>
+                  </select>
+                </div>
+                <div class="form-group col-md-5 mb-2">
+                  <label for="new-service-destination-node" class="small">Ciudad de destino</label>
+                  <select id="new-service-destination-node" class="form-control form-control-sm">
+                    <option value="">Seleccionar ciudad</option>
+                  </select>
+                </div>
+                <div class="form-group col-md-2 d-flex align-items-end mb-2">
+                  <button type="button" id="suggest-service-price" class="btn btn-outline-primary btn-sm btn-block">Sugerir</button>
+                </div>
+              </div>
+              <div id="suggested-service-price" class="small text-muted" role="status" aria-live="polite"></div>
+              <button type="button" id="apply-suggested-service-price" class="btn btn-link btn-sm p-0 d-none">Usar precio sugerido</button>
             </div>
           </div>
 
           <div class="row">
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Fecha y Hora Programada <span class="text-danger">*</span></label>
-              <input type="datetime-local" class="form-control" required>
+              <label for="new-service-scheduled" class="font-weight-bold small text-gray-700">Fecha y Hora Programada <span class="text-danger">*</span></label>
+              <input type="datetime-local" id="new-service-scheduled" name="date_time_scheduled" class="form-control" required>
             </div>
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Precio Acordado (Bs.) <span class="text-danger">*</span></label>
+              <label for="new-service-price" class="font-weight-bold small text-gray-700">Precio Acordado (Bs.) <span class="text-danger">*</span></label>
               <div class="input-group">
                 <div class="input-group-prepend"><span class="input-group-text font-weight-bold">Bs.</span></div>
-                <input type="number" step="10" class="form-control font-weight-bold" placeholder="350.00" required>
+                <input type="number" id="new-service-price" name="agreed_price" min="0" step="0.01" class="form-control font-weight-bold" placeholder="350.00" required>
               </div>
-            </div>
-            <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Conductor & Camión Asignado</label>
-              <select class="form-control">
-                <option value="">(Dejar pendiente de asignación)</option>
-                <option value="1">Carlos Mamani — Camión Volvo 2345-TXZ</option>
-                <option value="2">Jorge Mendoza — Camión Mercedes 1890-BBD</option>
-                <option value="3">Hugo Banegas — Camión Isuzu 3112-PLK</option>
-              </select>
             </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-primary" data-dismiss="modal">
+          <button type="submit" class="btn btn-primary">
             <i class="fas fa-save mr-1"></i> Registrar Servicio
           </button>
         </div>
@@ -382,21 +320,25 @@
   <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
     <div class="modal-content">
       <div class="modal-header bg-info text-white">
-        <h5 class="modal-title" id="modalServiceDetailLabel"><i class="fas fa-info-circle mr-2"></i>Ficha del Servicio #1024</h5>
+        <h5 class="modal-title" id="modalServiceDetailLabel"><i class="fas fa-info-circle mr-2"></i>Ficha del Servicio</h5>
         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
       <div class="modal-body">
+        <div id="service-detail-error" class="alert alert-danger d-none" role="alert"></div>
+        <div id="service-detail-loading" class="text-muted">Cargando detalle del servicio...</div>
+        <div id="service-detail-content" class="d-none">
         <div class="row mb-3">
           <div class="col-md-8">
-            <h5 class="font-weight-bold text-gray-800">Mudanza de dpto. 3 hab.</h5>
-            <p class="text-muted small mb-0">Cliente: <strong class="text-dark">Roberto Suárez Aguilera</strong> (C.I. 4789214 SC)</p>
-            <p class="text-muted small">Celular: <strong class="text-dark">77012345</strong> | Zona: <strong class="text-dark">Santa Cruz Radio Urbano</strong></p>
+            <h5 id="detail-cargo-detail" class="font-weight-bold text-gray-800"></h5>
+            <p class="text-muted small mb-0">Cliente: <strong id="detail-customer" class="text-dark"></strong> <span id="detail-customer-ci"></span></p>
+            <p class="text-muted small">Celular: <strong id="detail-customer-phone" class="text-dark"></strong> | Zona: <strong id="detail-zone" class="text-dark"></strong></p>
           </div>
           <div class="col-md-4 text-md-right">
-            <span class="badge badge-success px-3 py-2 font-weight-bold h6">Estado: Entregado</span>
-            <div class="h5 font-weight-bold text-primary mt-1">Precio: Bs. 350.00</div>
+            <span id="detail-status" class="badge px-3 py-2 font-weight-bold h6"></span>
+            <div id="detail-price" class="h5 font-weight-bold text-primary mt-1"></div>
+            <div id="detail-scheduled" class="small text-muted"></div>
           </div>
         </div>
 
@@ -404,10 +346,10 @@
           <div class="card-body py-2">
             <div class="row small">
               <div class="col-sm-6">
-                <strong><i class="fas fa-map-pin text-danger mr-1"></i>Origen:</strong> 4to Anillo y Av. San Martín #230
+                <strong><i class="fas fa-map-pin text-danger mr-1"></i>Origen:</strong> <span id="detail-origin"></span>
               </div>
               <div class="col-sm-6">
-                <strong><i class="fas fa-flag-checkered text-success mr-1"></i>Destino:</strong> Equipetrol Norte #120
+                <strong><i class="fas fa-flag-checkered text-success mr-1"></i>Destino:</strong> <span id="detail-destination"></span>
               </div>
             </div>
           </div>
@@ -418,9 +360,9 @@
             <div class="card border-left-primary shadow-sm h-100 py-2">
               <div class="card-body py-1">
                 <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Chofer y Camión Responsable</div>
-                <div class="font-weight-bold text-gray-800">Carlos Mamani Condori</div>
-                <div class="small text-muted">Licencia Cat. C: 4781290</div>
-                <div class="small text-muted">Placa: <strong>2345-TXZ</strong> (Volvo F12 - Capacidad: 8 Ton)</div>
+                <div id="detail-driver" class="font-weight-bold text-gray-800"></div>
+                <div id="detail-license" class="small text-muted"></div>
+                <div id="detail-vehicle" class="small text-muted"></div>
               </div>
             </div>
           </div>
@@ -428,12 +370,13 @@
             <div class="card border-left-success shadow-sm h-100 py-2">
               <div class="card-body py-1">
                 <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Estado de Pago</div>
-                <div class="h5 font-weight-bold text-success mb-0">Cancelado al 100%</div>
-                <div class="small text-muted">Recibo #REC-2024-001 (Efectivo)</div>
-                <div class="small text-muted">Saldo adeudado: <strong>Bs. 0.00</strong></div>
+                <div id="detail-paid-state" class="h5 font-weight-bold mb-0"></div>
+                <div class="small text-muted">Pagado: <strong id="detail-paid"></strong></div>
+                <div class="small text-muted">Saldo adeudado: <strong id="detail-balance"></strong></div>
               </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
       <div class="modal-footer bg-light">
@@ -442,33 +385,95 @@
     </div>
   </div>
 </div>
+
+<!-- Modal: Editar Servicio -->
+<div class="modal fade" id="modalEditService" tabindex="-1" role="dialog" aria-labelledby="modalEditServiceLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title" id="modalEditServiceLabel">Editar Servicio</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="edit-service-form">
+        <div class="modal-body">
+          <div id="edit-service-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="edit-service-id">
+          <div class="form-group">
+            <label for="edit-service-detail">Detalle de carga</label>
+            <textarea id="edit-service-detail" class="form-control" maxlength="200" required></textarea>
+          </div>
+          <div class="form-group">
+            <label for="edit-service-scheduled">Fecha y hora programada</label>
+            <input type="datetime-local" id="edit-service-scheduled" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-service-price">Precio acordado (Bs.)</label>
+            <input type="number" id="edit-service-price" class="form-control" min="0" step="0.01" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Asignar Conductor -->
+<div class="modal fade" id="modalAssignDriver" tabindex="-1" role="dialog" aria-labelledby="modalAssignDriverLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="modalAssignDriverLabel">Asignar Conductor</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="assign-driver-form">
+        <div class="modal-body">
+          <div id="assign-driver-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="assign-service-id">
+          <input type="hidden" id="assign-service-date">
+          <label for="assign-driver-select">Conductor disponible</label>
+          <select id="assign-driver-select" class="form-control" required>
+            <option value="">Cargando conductores...</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Asignar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Cambiar Estado -->
+<div class="modal fade" id="modalChangeServiceStatus" tabindex="-1" role="dialog" aria-labelledby="modalChangeServiceStatusLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title" id="modalChangeServiceStatusLabel">Cambiar Estado del Servicio</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="change-service-status-form">
+        <div class="modal-body">
+          <div id="change-service-status-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="change-status-service-id">
+          <label for="change-service-status-select">Nuevo estado</label>
+          <select id="change-service-status-select" class="form-control" required>
+            <option value="">Cargando estados...</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-info">Actualizar estado</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- DataTables Scripts -->
-<script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
-<script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTableServices').DataTable({
-      order: [[0, "desc"]],
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ servicios",
-        "sZeroRecords":    "No se encontraron servicios",
-        "sEmptyTable":     "No hay servicios de carga registrados",
-        "sInfo":           "Mostrando _START_ a _END_ de _TOTAL_ servicios",
-        "sInfoEmpty":      "Mostrando 0 a 0 de 0 servicios",
-        "sInfoFiltered":   "(filtrado de _MAX_ registros totales)",
-        "sSearch":         "Buscar servicio:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/cargo_services.js' %}"></script>
 {% endblock %}
