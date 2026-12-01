@@ -3,11 +3,17 @@
 
 {% block title %}Clientes{% endblock %}
 
-{% block extra_head %}
-<link href="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.css' %}" rel="stylesheet">
-{% endblock %}
-
 {% block content %}
+<div
+  id="customer-api-urls"
+  class="d-none"
+  data-list-url="{% url 'customers-api' %}"
+  data-create-url="{% url 'customers-api' %}"
+  data-kpis-url="{% url 'customer-kpis-api' %}"
+  data-detail-url-template="{% url 'customer-detail-api' 0 %}">
+</div>
+<div id="customer-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
@@ -34,8 +40,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Clientes</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">86</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-arrow-up"></i> +8 este mes</span>
+            <div id="customer-kpi-total" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-muted">Clientes activos registrados</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-users fa-2x text-gray-300"></i>
@@ -52,7 +58,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Puntos de Fidelidad</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">1,480 pts</div>
+            <div id="customer-kpi-points" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-muted">Canjeables por descuentos</span>
           </div>
           <div class="col-auto">
@@ -70,7 +76,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Con Servicios en Curso</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">12 Clientes</div>
+            <div id="customer-kpi-active" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-info">Fletes y mudanzas activas</span>
           </div>
           <div class="col-auto">
@@ -88,7 +94,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Clientes Frecuentes</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">24 VIP</div>
+            <div id="customer-kpi-frequent" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-warning">&gt; 5 servicios completados</span>
           </div>
           <div class="col-auto">
@@ -101,7 +107,7 @@
 
 </div>
 
-<!-- DataTables Card -->
+<!-- Customers Table Card -->
 <div class="card shadow mb-4">
   <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
     <h6 class="m-0 font-weight-bold text-primary">
@@ -113,12 +119,30 @@
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownMenuCustomers">
         <div class="dropdown-header">Exportar datos:</div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Exportar a Excel</a>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-pdf fa-sm mr-2 text-danger"></i>Exportar a PDF</a>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-excel fa-sm mr-2 text-muted"></i>Exportar a Excel (no disponible)
+        </span>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-pdf fa-sm mr-2 text-muted"></i>Exportar a PDF (no disponible)
+        </span>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <div class="form-row align-items-center mb-3">
+      <div class="col-md-5">
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+          </div>
+          <input type="search" id="customer-search" class="form-control" placeholder="Buscar por nombre, C.I., correo o teléfono...">
+        </div>
+      </div>
+      <div class="col-md-7 text-md-right mt-2 mt-md-0">
+        <span id="customers-count-info" class="small text-muted" aria-live="polite">Cargando...</span>
+      </div>
+    </div>
+
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTableCustomers" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -133,172 +157,8 @@
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td>#C-101</td>
-            <td>4789214 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Roberto Suárez Aguilera</div>
-              <small class="text-muted">roberto.suarez@email.com</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 mb-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>77012345</span>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-phone-alt text-muted mr-1"></i>3-3456789</span>
-            </td>
-            <td>Av. San Martín #450, Barrio Equipetrol</td>
-            <td class="text-center">
-              <span class="badge badge-warning text-dark font-weight-bold px-2 py-1"><i class="fas fa-medal mr-1"></i>120 pts</span>
-            </td>
-            <td class="text-center font-weight-bold">7</td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver detalle" data-toggle="modal" data-target="#modalViewCustomer">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td>#C-102</td>
-            <td>1029384 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Distribuidora Oriental S.R.L.</div>
-              <small class="text-muted">ventas@oriental.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>76098765</span>
-            </td>
-            <td>Parque Industrial, Mz. 14, Galpón B</td>
-            <td class="text-center">
-              <span class="badge badge-warning text-dark font-weight-bold px-2 py-1"><i class="fas fa-medal mr-1"></i>340 pts</span>
-            </td>
-            <td class="text-center font-weight-bold">18</td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td>#C-103</td>
-            <td>3891024 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Ferretería Central</div>
-              <small class="text-muted">contacto@ferreteriacentral.com</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 mb-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>71034567</span>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-secondary mr-1"></i>68912344</span>
-            </td>
-            <td>Av. Grigotá, 2do Anillo #180</td>
-            <td class="text-center">
-              <span class="badge badge-warning text-dark font-weight-bold px-2 py-1"><i class="fas fa-medal mr-1"></i>85 pts</span>
-            </td>
-            <td class="text-center font-weight-bold">5</td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td>#C-104</td>
-            <td>5612349 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">María René Peña Justiniano</div>
-              <small class="text-muted">mrene.pena@hotmail.com</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>70089123</span>
-            </td>
-            <td>Av. Monseñor Rivero, Edif. El Prado 4B</td>
-            <td class="text-center">
-              <span class="badge badge-warning text-dark font-weight-bold px-2 py-1"><i class="fas fa-medal mr-1"></i>45 pts</span>
-            </td>
-            <td class="text-center font-weight-bold">3</td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td>#C-105</td>
-            <td>8912304 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Constructora del Este S.A.</div>
-              <small class="text-muted">logistica@constructoraeste.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 mb-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>77345678</span>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-phone-alt text-muted mr-1"></i>3-3221144</span>
-            </td>
-            <td>Km 8 Doble Vía a La Guardia</td>
-            <td class="text-center">
-              <span class="badge badge-warning text-dark font-weight-bold px-2 py-1"><i class="fas fa-medal mr-1"></i>210 pts</span>
-            </td>
-            <td class="text-center font-weight-bold">12</td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td>#C-106</td>
-            <td>6129845 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Comercial Los Pozos</div>
-              <small class="text-muted">pedidos@lospozos.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>69011223</span>
-            </td>
-            <td>Calle Charcas esq. 6 de Agosto #310</td>
-            <td class="text-center">
-              <span class="badge badge-warning text-dark font-weight-bold px-2 py-1"><i class="fas fa-medal mr-1"></i>60 pts</span>
-            </td>
-            <td class="text-center font-weight-bold">4</td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
+        <tbody id="customers-rows">
+          <tr><td colspan="8" class="text-center text-muted py-4">Cargando clientes...</td></tr>
         </tbody>
       </table>
     </div>
@@ -315,51 +175,47 @@
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="new-customer-form">
         <div class="modal-body">
+          <div id="new-customer-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Nombre Completo o Razón Social <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Roberto Suárez Aguilera" required>
+              <label for="new-customer-first-name" class="font-weight-bold small text-gray-700">Nombres / Razón Social <span class="text-danger">*</span></label>
+              <input type="text" id="new-customer-first-name" name="first_name" maxlength="150" class="form-control" placeholder="Ej. Roberto" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">C.I. / NIT <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 4789214 SC" required>
+              <label for="new-customer-last-name" class="font-weight-bold small text-gray-700">Apellidos (opcional para empresas)</label>
+              <input type="text" id="new-customer-last-name" name="last_name" maxlength="150" class="form-control" placeholder="Ej. Suárez Aguilera">
             </div>
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Correo Electrónico</label>
-              <input type="email" class="form-control" placeholder="cliente@ejemplo.com">
+              <label for="new-customer-ci" class="font-weight-bold small text-gray-700">C.I. / NIT <span class="text-danger">*</span></label>
+              <input type="text" id="new-customer-ci" name="ci" maxlength="20" class="form-control" placeholder="Ej. 4789214 SC" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Teléfono Celular Principal <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 77012345" required>
+              <label for="new-customer-email" class="font-weight-bold small text-gray-700">Correo Electrónico</label>
+              <input type="email" id="new-customer-email" name="email" maxlength="254" class="form-control" placeholder="cliente@ejemplo.com">
             </div>
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Teléfono Secundario / Fijo (Opcional)</label>
-              <input type="text" class="form-control" placeholder="Ej. 3-3456789">
+              <label for="new-customer-primary-mobile" class="font-weight-bold small text-gray-700">Teléfono Celular Principal <span class="text-danger">*</span></label>
+              <input type="text" id="new-customer-primary-mobile" name="primary_mobile" maxlength="20" class="form-control" placeholder="Ej. 77012345" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Zona / Ciudad <span class="text-danger">*</span></label>
-              <select class="form-control">
-                <option value="1">Santa Cruz de la Sierra (Radio Urbano)</option>
-                <option value="2">Montero</option>
-                <option value="3">Warnes</option>
-                <option value="4">La Guardia</option>
-              </select>
+              <label for="new-customer-secondary-mobile" class="font-weight-bold small text-gray-700">Teléfono Secundario / Fijo (Opcional)</label>
+              <input type="text" id="new-customer-secondary-mobile" name="secondary_mobile" maxlength="20" class="form-control" placeholder="Ej. 3-3456789">
             </div>
           </div>
           <div class="form-group">
-            <label class="font-weight-bold small text-gray-700">Dirección de Residencia / Carga <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" placeholder="Ej. Barrio Equipetrol, Calle 8 Este #12" required>
+            <label for="new-customer-address" class="font-weight-bold small text-gray-700">Dirección de Residencia / Carga <span class="text-danger">*</span></label>
+            <input type="text" id="new-customer-address" name="address" maxlength="200" class="form-control" placeholder="Ej. Barrio Equipetrol, Calle 8 Este #12" required>
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-primary" data-dismiss="modal">
+          <button type="submit" class="btn btn-primary">
             <i class="fas fa-save mr-1"></i> Guardar Cliente
           </button>
         </div>
@@ -370,7 +226,7 @@
 
 <!-- Modal: Ver Detalle Cliente -->
 <div class="modal fade" id="modalViewCustomer" tabindex="-1" role="dialog" aria-labelledby="modalViewCustomerLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" role="document">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
     <div class="modal-content">
       <div class="modal-header bg-info text-white">
         <h5 class="modal-title" id="modalViewCustomerLabel"><i class="fas fa-id-card mr-2"></i>Ficha del Cliente</h5>
@@ -379,68 +235,133 @@
         </button>
       </div>
       <div class="modal-body">
-        <div class="text-center mb-3">
-          <div class="icon-circle bg-primary text-white mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; border-radius: 100%;">
-            <i class="fas fa-user fa-2x"></i>
+        <div id="customer-detail-error" class="alert alert-danger d-none" role="alert"></div>
+        <div id="customer-detail-loading" class="text-muted">Cargando ficha del cliente...</div>
+        <div id="customer-detail-content" class="d-none">
+          <div class="text-center mb-3">
+            <div class="icon-circle bg-primary text-white mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; border-radius: 100%;">
+              <i class="fas fa-user fa-2x"></i>
+            </div>
+            <h5 id="detail-customer-name" class="font-weight-bold text-gray-800 mb-1"></h5>
+            <span id="detail-customer-badge" class="badge"></span>
           </div>
-          <h5 class="font-weight-bold text-gray-800 mb-0">Roberto Suárez Aguilera</h5>
-          <span class="badge badge-warning text-dark"><i class="fas fa-star mr-1"></i>Cliente Frecuente (120 pts)</span>
+          <ul class="list-group list-group-flush small mb-3">
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">C.I. / NIT:</span>
+              <span id="detail-customer-ci"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Email:</span>
+              <span id="detail-customer-email"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Teléfonos registrados:</span>
+              <span id="detail-customer-mobiles" class="text-right"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Direcciones:</span>
+              <span id="detail-customer-addresses" class="text-right"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Servicios contratados:</span>
+              <span id="detail-customer-services-count" class="badge badge-primary"></span>
+            </li>
+          </ul>
+
+          <h6 class="font-weight-bold text-gray-800 small text-uppercase mb-2">Historial de Servicios</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered small mb-0">
+              <thead class="thead-light">
+                <tr>
+                  <th>#</th>
+                  <th>Fecha</th>
+                  <th>Carga</th>
+                  <th>Ruta</th>
+                  <th>Precio</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="detail-customer-services-rows"></tbody>
+            </table>
+          </div>
         </div>
-        <ul class="list-group list-group-flush small">
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">C.I.:</span>
-            <span>4789214 SC</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Email:</span>
-            <span>roberto.suarez@email.com</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Teléfonos registrados:</span>
-            <span>77012345 / 3-3456789</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Dirección:</span>
-            <span>Av. San Martín #450, Equipetrol</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Servicios contratados:</span>
-            <span class="badge badge-primary">7 viajes</span>
-          </li>
-        </ul>
       </div>
-      <div class="modal-footer bg-light">
+      <div class="modal-footer bg-light justify-content-between">
+        <button type="button" id="detail-customer-contacts-btn" class="btn btn-outline-primary btn-sm">
+          <i class="fas fa-address-book mr-1"></i> Gestionar Teléfonos y Direcciones
+        </button>
         <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Modal: Editar Cliente -->
+<div class="modal fade" id="modalEditCustomer" tabindex="-1" role="dialog" aria-labelledby="modalEditCustomerLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title" id="modalEditCustomerLabel"><i class="fas fa-user-edit mr-2"></i>Editar Cliente</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="edit-customer-form">
+        <div class="modal-body">
+          <div id="edit-customer-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="edit-customer-id">
+          <div class="form-group">
+            <label for="edit-customer-first-name" class="font-weight-bold small">Nombres / Razón Social <span class="text-danger">*</span></label>
+            <input type="text" id="edit-customer-first-name" class="form-control" maxlength="150" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-customer-last-name" class="font-weight-bold small">Apellidos</label>
+            <input type="text" id="edit-customer-last-name" class="form-control" maxlength="150">
+          </div>
+          <div class="form-group">
+            <label for="edit-customer-ci" class="font-weight-bold small">C.I. / NIT <span class="text-danger">*</span></label>
+            <input type="text" id="edit-customer-ci" class="form-control" maxlength="20" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-customer-email" class="font-weight-bold small">Correo Electrónico</label>
+            <input type="email" id="edit-customer-email" class="form-control" maxlength="254">
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Eliminar Cliente -->
+<div class="modal fade" id="modalDeleteCustomer" tabindex="-1" role="dialog" aria-labelledby="modalDeleteCustomerLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="modalDeleteCustomerLabel"><i class="fas fa-user-times mr-2"></i>Dar de Baja Cliente</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="delete-customer-form">
+        <div class="modal-body">
+          <div id="delete-customer-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="delete-customer-id">
+          <p class="mb-0">¿Seguro que deseas dar de baja al cliente <strong id="delete-customer-name"></strong>?</p>
+          <small class="text-muted">SQL Server impedirá la baja si el cliente tiene servicios activos.</small>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">Confirmar baja</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% include "logistics/admin/people/_user_contacts_modal.html" %}
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- DataTables Scripts -->
-<script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
-<script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTableCustomers').DataTable({
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ clientes",
-        "sZeroRecords":    "No se encontraron resultados",
-        "sEmptyTable":     "Ningún dato disponible en esta tabla",
-        "sInfo":           "Mostrando registros del _START_ al _END_ de un total de _TOTAL_ clientes",
-        "sInfoEmpty":      "Mostrando registros del 0 al 0 de un total de 0 registros",
-        "sInfoFiltered":   "(filtrado de un total de _MAX_ registros)",
-        "sSearch":         "Buscar cliente:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/user_contacts.js' %}"></script>
+<script src="{% static 'logistics/admin/js/customers.js' %}"></script>
 {% endblock %}

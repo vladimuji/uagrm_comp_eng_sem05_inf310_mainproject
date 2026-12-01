@@ -3,11 +3,22 @@
 
 {% block title %}Pagos y Recibos{% endblock %}
 
-{% block extra_head %}
-<link href="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.css' %}" rel="stylesheet">
-{% endblock %}
-
 {% block content %}
+<div
+  id="payment-api-urls"
+  class="d-none"
+  data-list-url="{% url 'payment-receipt-list-create-api' %}"
+  data-create-url="{% url 'payment-receipt-list-create-api' %}"
+  data-detail-url-template="{% url 'payment-receipt-detail-api' 0 %}"
+  data-kpis-by-method-url="{% url 'payment-kpis-by-method-api' %}"
+  data-revenue-variation-url="{% url 'payment-revenue-variation-api' %}"
+  data-pending-balances-url="{% url 'dashboard-pending-balances-api' %}"
+  data-services-with-balance-url="{% url 'payment-services-with-balance-api' %}"
+  data-methods-url="{% url 'payment-methods-for-receipt-api' %}"
+  data-customers-url="{% url 'cargo-service-customers-api' %}">
+</div>
+<div id="payment-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
@@ -34,8 +45,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Recaudación (Mes)</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">Bs. 54,820</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-arrow-up"></i> +9% vs mes previo</span>
+            <div id="payment-kpi-revenue" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span id="payment-kpi-revenue-variation" class="text-xs text-muted font-weight-bold">Cargando variación...</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
@@ -52,8 +63,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Cobros vía QR / Banco</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">Bs. 32,400</div>
-            <span class="text-xs text-muted">59% del total recaudado</span>
+            <div id="payment-kpi-qr" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span id="payment-kpi-qr-pct" class="text-xs text-muted">Cargando porcentaje...</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-qrcode fa-2x text-gray-300"></i>
@@ -70,8 +81,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Cobros en Efectivo</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">Bs. 22,420</div>
-            <span class="text-xs text-muted">Contra entrega al chofer</span>
+            <div id="payment-kpi-cash" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span id="payment-kpi-cash-pct" class="text-xs text-muted">Cargando porcentaje...</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-money-bill-wave fa-2x text-gray-300"></i>
@@ -88,8 +99,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Saldos Pendientes</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">Bs. 4,350</div>
-            <span class="text-xs text-danger font-weight-bold"><i class="fas fa-clock mr-1"></i>6 fletes por liquidar</span>
+            <div id="payment-kpi-pending" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span id="payment-kpi-pending-count" class="text-xs text-danger font-weight-bold">Cargando servicios...</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-file-invoice fa-2x text-gray-300"></i>
@@ -101,7 +112,7 @@
 
 </div>
 
-<!-- DataTables Card -->
+<!-- Payments Table Card -->
 <div class="card shadow mb-4">
   <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
     <h6 class="m-0 font-weight-bold text-primary">
@@ -112,13 +123,52 @@
         <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownPaymentsMenu">
-        <div class="dropdown-header">Exportar libro de ingresos:</div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Descargar Excel</a>
-        <a class="dropdown-item" href="#"><i class="fas fa-print fa-sm mr-2 text-primary"></i>Imprimir Arqueo Diario</a>
+        <div class="dropdown-header">Opciones:</div>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-excel fa-sm mr-2 text-muted"></i>Exportar Excel (no disponible)
+        </span>
+        <a class="dropdown-item" href="#" id="print-payments-summary">
+          <i class="fas fa-print fa-sm mr-2 text-primary"></i>Imprimir Arqueo Diario
+        </a>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <form id="payment-filters" class="border rounded p-3 mb-3">
+      <div class="form-row align-items-end">
+        <div class="form-group col-md-2">
+          <label for="filter-payment-date-from" class="small font-weight-bold">Desde</label>
+          <input type="date" id="filter-payment-date-from" class="form-control form-control-sm">
+        </div>
+        <div class="form-group col-md-2">
+          <label for="filter-payment-date-to" class="small font-weight-bold">Hasta</label>
+          <input type="date" id="filter-payment-date-to" class="form-control form-control-sm">
+        </div>
+        <div class="form-group col-md-3">
+          <label for="filter-payment-customer" class="small font-weight-bold">Cliente</label>
+          <select id="filter-payment-customer" class="form-control form-control-sm">
+            <option value="">Todos los clientes</option>
+          </select>
+        </div>
+        <div class="form-group col-md-2">
+          <label for="filter-payment-method" class="small font-weight-bold">Método de pago</label>
+          <select id="filter-payment-method" class="form-control form-control-sm">
+            <option value="">Todos los métodos</option>
+          </select>
+        </div>
+        <div class="form-group col-md-2">
+          <label for="filter-payment-service" class="small font-weight-bold">ID servicio</label>
+          <input type="number" id="filter-payment-service" class="form-control form-control-sm" min="1" step="1" placeholder="Opcional">
+        </div>
+        <div class="form-group col-md-1 mb-3">
+          <button type="submit" class="btn btn-primary btn-sm btn-block" aria-label="Aplicar filtros">
+            <i class="fas fa-search"></i>
+          </button>
+        </div>
+      </div>
+      <button type="button" id="clear-payment-filters" class="btn btn-link btn-sm p-0">Limpiar filtros</button>
+    </form>
+
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTablePayments" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -133,120 +183,12 @@
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td class="font-weight-bold text-primary">#REC-2024-001</td>
-            <td>20/11/2026 <small class="text-muted d-block">09:15 AM</small></td>
-            <td>
-              <strong class="text-gray-800">#1024</strong>
-              <small class="text-muted d-block">Mudanza dpto. Equipetrol</small>
-            </td>
-            <td>Roberto Suárez Aguilera</td>
-            <td>
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-money-bill-wave mr-1"></i>Efectivo</span>
-            </td>
-            <td class="font-weight-bold text-success h6 mb-0">Bs. 350.00</td>
-            <td><span class="badge badge-success px-2 py-1">Cancelado 100%</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Recibo Digital" data-toggle="modal" data-target="#modalReceiptDetail">
-                <i class="fas fa-receipt"></i>
-              </button>
-              <button class="btn btn-secondary btn-circle btn-sm mr-1" title="Imprimir Comprobante">
-                <i class="fas fa-print"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-primary">#REC-2024-002</td>
-            <td>20/11/2026 <small class="text-muted d-block">11:40 AM</small></td>
-            <td>
-              <strong class="text-gray-800">#1023</strong>
-              <small class="text-muted d-block">40 Cajas Insumos Industriales</small>
-            </td>
-            <td>Distribuidora Oriental S.R.L.</td>
-            <td>
-              <span class="badge badge-primary px-2 py-1"><i class="fas fa-qrcode mr-1"></i>QR Simple</span>
-            </td>
-            <td class="font-weight-bold text-success h6 mb-0">Bs. 520.00</td>
-            <td><span class="badge badge-success px-2 py-1">Cancelado 100%</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Recibo Digital" data-toggle="modal" data-target="#modalReceiptDetail">
-                <i class="fas fa-receipt"></i>
-              </button>
-              <button class="btn btn-secondary btn-circle btn-sm mr-1" title="Imprimir Comprobante">
-                <i class="fas fa-print"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-primary">#REC-2024-003</td>
-            <td>19/11/2026 <small class="text-muted d-block">04:10 PM</small></td>
-            <td>
-              <strong class="text-gray-800">#1022</strong>
-              <small class="text-muted d-block">Muebles Rústicos a Montero</small>
-            </td>
-            <td>María René Peña</td>
-            <td>
-              <span class="badge badge-primary px-2 py-1"><i class="fas fa-qrcode mr-1"></i>QR Banco</span>
-            </td>
-            <td class="font-weight-bold text-primary h6 mb-0">Bs. 400.00</td>
-            <td><span class="badge badge-warning text-white px-2 py-1">Anticipo 50%</span> <small class="text-danger d-block font-weight-bold">Resta Bs. 400</small></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Recibo Digital">
-                <i class="fas fa-receipt"></i>
-              </button>
-              <button class="btn btn-secondary btn-circle btn-sm mr-1" title="Imprimir Comprobante">
-                <i class="fas fa-print"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-primary">#REC-2024-004</td>
-            <td>19/11/2026 <small class="text-muted d-block">03:30 PM</small></td>
-            <td>
-              <strong class="text-gray-800">#1020</strong>
-              <small class="text-muted d-block">Tubos PVC y barras de fierro</small>
-            </td>
-            <td>Ferretería Central</td>
-            <td>
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-money-bill-wave mr-1"></i>Efectivo</span>
-            </td>
-            <td class="font-weight-bold text-success h6 mb-0">Bs. 280.00</td>
-            <td><span class="badge badge-success px-2 py-1">Cancelado 100%</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Recibo Digital">
-                <i class="fas fa-receipt"></i>
-              </button>
-              <button class="btn btn-secondary btn-circle btn-sm mr-1" title="Imprimir Comprobante">
-                <i class="fas fa-print"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-primary">#REC-2024-005</td>
-            <td>18/11/2026 <small class="text-muted d-block">05:20 PM</small></td>
-            <td>
-              <strong class="text-gray-800">#1019</strong>
-              <small class="text-muted d-block">Carga Pesada a Warnes</small>
-            </td>
-            <td>Constructora del Este</td>
-            <td>
-              <span class="badge badge-info px-2 py-1"><i class="fas fa-university mr-1"></i>Transferencia</span>
-            </td>
-            <td class="font-weight-bold text-success h6 mb-0">Bs. 950.00</td>
-            <td><span class="badge badge-success px-2 py-1">Cancelado 100%</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Recibo Digital">
-                <i class="fas fa-receipt"></i>
-              </button>
-              <button class="btn btn-secondary btn-circle btn-sm mr-1" title="Imprimir Comprobante">
-                <i class="fas fa-print"></i>
-              </button>
-            </td>
-          </tr>
+        <tbody id="payments-rows">
+          <tr><td colspan="8" class="text-center text-muted py-4">Cargando recibos de pago...</td></tr>
         </tbody>
       </table>
     </div>
+    <div id="payments-count-info" class="small text-muted mt-2" aria-live="polite">Cargando...</div>
   </div>
 </div>
 
@@ -260,51 +202,47 @@
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="new-payment-form">
         <div class="modal-body">
+          <div id="new-payment-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
             <div class="col-md-8 form-group">
-              <label class="font-weight-bold small text-gray-700">Servicio de Flete Asociado <span class="text-danger">*</span></label>
-              <select class="form-control" required>
-                <option value="">-- Seleccionar Servicio con Saldo Pendiente --</option>
-                <option value="1022">#1022 - María René Peña (Precio: Bs. 800 | Resta pagar: Bs. 400.00)</option>
-                <option value="1021">#1021 - Constructora del Este (Precio: Bs. 650 | Resta pagar: Bs. 650.00)</option>
-                <option value="1018">#1018 - Comercial Los Pozos (Precio: Bs. 420 | Resta pagar: Bs. 420.00)</option>
+              <label for="new-payment-service" class="font-weight-bold small text-gray-700">Servicio de Flete Asociado <span class="text-danger">*</span></label>
+              <select id="new-payment-service" name="cargo_service_id" class="form-control" required>
+                <option value="">Cargando servicios con saldo pendiente...</option>
               </select>
             </div>
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Método de Pago <span class="text-danger">*</span></label>
-              <select class="form-control" required>
-                <option value="1">Efectivo</option>
-                <option value="2">QR Simple / Transferencia Móvil</option>
-                <option value="3">Transferencia Bancaria</option>
+              <label for="new-payment-method" class="font-weight-bold small text-gray-700">Método de Pago <span class="text-danger">*</span></label>
+              <select id="new-payment-method" name="payment_method" class="form-control" required>
+                <option value="">Cargando métodos...</option>
               </select>
             </div>
           </div>
 
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Monto del Pago (Bs.) <span class="text-danger">*</span></label>
+              <label for="new-payment-amount" class="font-weight-bold small text-gray-700">Monto del Pago (Bs.) <span class="text-danger">*</span></label>
               <div class="input-group">
                 <div class="input-group-prepend"><span class="input-group-text font-weight-bold">Bs.</span></div>
-                <input type="number" step="10" class="form-control font-weight-bold" placeholder="400.00" required>
+                <input type="number" id="new-payment-amount" name="amount" min="0.01" step="0.01" class="form-control font-weight-bold" placeholder="400.00" required>
               </div>
-              <small class="text-muted">No puede superar el saldo pendiente del flete.</small>
+              <small id="new-payment-balance-hint" class="text-muted">No puede superar el saldo pendiente del flete.</small>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Fecha y Hora del Cobro <span class="text-danger">*</span></label>
-              <input type="datetime-local" class="form-control" required>
+              <label for="new-payment-datetime" class="font-weight-bold small text-gray-700">Fecha y Hora del Cobro <span class="text-danger">*</span></label>
+              <input type="datetime-local" id="new-payment-datetime" name="date_time" class="form-control" required>
             </div>
           </div>
 
           <div class="form-group">
-            <label class="font-weight-bold small text-gray-700">Observación / Nro. de Comprobante Bancario</label>
-            <input type="text" class="form-control" placeholder="Ej. Pago QR Banco Unión #OP-89212 o Entregado a chofer Don Carlos">
+            <label for="new-payment-voucher" class="font-weight-bold small text-gray-700">Observación / Nro. de Comprobante Bancario</label>
+            <input type="text" id="new-payment-voucher" name="voucher_details" maxlength="200" class="form-control" placeholder="Ej. Pago QR Banco Unión #OP-89212 o Entregado a chofer Don Carlos">
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-success" data-dismiss="modal">
+          <button type="submit" class="btn btn-success">
             <i class="fas fa-check-circle mr-1"></i> Guardar y Emitir Recibo
           </button>
         </div>
@@ -326,52 +264,58 @@
         </button>
       </div>
       <div class="modal-body p-4">
-        <!-- Receipt Header -->
-        <div class="text-center pb-3 border-bottom mb-3">
-          <h5 class="font-weight-bold text-primary mb-1">TRANSPORTES DON FREDDY</h5>
-          <p class="small text-muted mb-0">Fletes Urbanos & Mudanzas Interdepartamentales</p>
-          <p class="small text-muted mb-0">Santa Cruz de la Sierra - Bolivia</p>
-          <div class="badge badge-dark px-3 py-1 mt-2 font-weight-bold">RECIBO N° REC-2024-001</div>
-        </div>
+        <div id="receipt-detail-error" class="alert alert-danger d-none" role="alert"></div>
+        <div id="receipt-detail-loading" class="text-muted">Cargando recibo...</div>
+        <div id="receipt-detail-content" class="d-none">
+          <!-- Receipt Header -->
+          <div class="text-center pb-3 border-bottom mb-3">
+            <h5 class="font-weight-bold text-primary mb-1">TRANSPORTES DON FREDDY</h5>
+            <p class="small text-muted mb-0">Fletes Urbanos &amp; Mudanzas Interdepartamentales</p>
+            <p class="small text-muted mb-0">Santa Cruz de la Sierra - Bolivia</p>
+            <div id="receipt-detail-number" class="badge badge-dark px-3 py-1 mt-2 font-weight-bold"></div>
+          </div>
 
-        <!-- Receipt Body -->
-        <table class="table table-borderless table-sm small mb-3">
-          <tr>
-            <td class="font-weight-bold text-muted">Fecha y Hora:</td>
-            <td class="text-right">20/11/2026 - 09:15 AM</td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-muted">Cliente:</td>
-            <td class="text-right font-weight-bold">Roberto Suárez Aguilera</td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-muted">C.I. / NIT:</td>
-            <td class="text-right">4789214 SC</td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-muted">Servicio:</td>
-            <td class="text-right">Flete #1024 (Mudanza dpto. Equipetrol)</td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold text-muted">Método de Pago:</td>
-            <td class="text-right"><span class="badge badge-success">Efectivo</span></td>
-          </tr>
-        </table>
+          <!-- Receipt Body -->
+          <table class="table table-borderless table-sm small mb-3">
+            <tr>
+              <td class="font-weight-bold text-muted">Fecha y Hora:</td>
+              <td id="receipt-detail-datetime" class="text-right"></td>
+            </tr>
+            <tr>
+              <td class="font-weight-bold text-muted">Cliente:</td>
+              <td id="receipt-detail-customer" class="text-right font-weight-bold"></td>
+            </tr>
+            <tr>
+              <td class="font-weight-bold text-muted">C.I. / NIT:</td>
+              <td id="receipt-detail-ci" class="text-right"></td>
+            </tr>
+            <tr>
+              <td class="font-weight-bold text-muted">Servicio:</td>
+              <td id="receipt-detail-service" class="text-right"></td>
+            </tr>
+            <tr>
+              <td class="font-weight-bold text-muted">Método de Pago:</td>
+              <td class="text-right"><span id="receipt-detail-method" class="badge"></span></td>
+            </tr>
+            <tr>
+              <td class="font-weight-bold text-muted">Comprobante / Obs.:</td>
+              <td id="receipt-detail-voucher" class="text-right"></td>
+            </tr>
+          </table>
 
-        <!-- Amount Box -->
-        <div class="p-3 bg-light rounded text-center mb-3 border">
-          <div class="small text-muted font-weight-bold text-uppercase">Total Abonado</div>
-          <div class="h3 font-weight-bold text-success mb-0">Bs. 350.00</div>
-          <div class="small text-muted font-italic">(Trescientos Cincuenta 00/100 Bolivianos)</div>
-        </div>
+          <!-- Amount Box -->
+          <div class="p-3 bg-light rounded text-center mb-3 border">
+            <div class="small text-muted font-weight-bold text-uppercase">Total Abonado</div>
+            <div id="receipt-detail-amount" class="h3 font-weight-bold text-success mb-0"></div>
+            <div id="receipt-detail-totals" class="small text-muted mt-1"></div>
+          </div>
 
-        <div class="text-center small text-muted">
-          <i class="fas fa-check-circle text-success mr-1"></i> Estado del servicio: <strong>Cancelado en su totalidad</strong>
+          <div id="receipt-detail-status" class="text-center small text-muted"></div>
         </div>
       </div>
       <div class="modal-footer bg-light justify-content-between">
         <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+        <button type="button" id="print-receipt-detail" class="btn btn-primary btn-sm">
           <i class="fas fa-print mr-1"></i> Imprimir Recibo
         </button>
       </div>
@@ -381,30 +325,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- DataTables Scripts -->
-<script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
-<script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTablePayments').DataTable({
-      order: [[0, "desc"]],
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ recibos",
-        "sZeroRecords":    "No se encontraron recibos de pago",
-        "sEmptyTable":     "No hay recibos de pago registrados",
-        "sInfo":           "Mostrando _START_ a _END_ de _TOTAL_ recibos",
-        "sInfoEmpty":      "Mostrando 0 a 0 de 0 recibos",
-        "sInfoFiltered":   "(filtrado de _MAX_ registros totales)",
-        "sSearch":         "Buscar pago:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/payments.js' %}"></script>
 {% endblock %}

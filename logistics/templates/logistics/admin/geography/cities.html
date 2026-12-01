@@ -8,11 +8,22 @@
 {% endblock %}
 
 {% block content %}
+<div
+  id="node-api-urls"
+  class="d-none"
+  data-list-url="{% url 'node-list-create-api' %}"
+  data-create-url="{% url 'node-list-create-api' %}"
+  data-kpis-url="{% url 'node-kpis-api' %}"
+  data-detail-url-template="{% url 'node-detail-api' 0 %}"
+  data-toggle-listed-url-template="{% url 'node-listed-api' 0 %}">
+</div>
+<div id="node-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
     <h1 class="h3 mb-1 text-gray-800 font-weight-bold">Ciudades y Nodos de Operación</h1>
-    <p class="text-muted small mb-0">Red nacional de ciudades (nodos del grafo), habilitación para solicitud de envíos y captación de choferes</p>
+    <p class="text-muted small mb-0">Nodos del grafo, habilitación para solicitudes de envío y cobertura por departamento</p>
   </div>
   <div>
     <button type="button" class="btn btn-primary btn-icon-split shadow-sm" data-toggle="modal" data-target="#modalNewCity">
@@ -34,8 +45,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Nodos en Base de Datos</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">120 Ciudades</div>
-            <span class="text-xs text-muted">Red vial Bolivia completa</span>
+            <div id="node-kpi-total" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-muted">Nodos activos registrados</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-network-wired fa-2x text-gray-300"></i>
@@ -52,8 +63,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Habilitadas para Envíos (listed)</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">31 Ciudades</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-check-circle"></i> Operando activamente</span>
+            <div id="node-kpi-listed" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-success font-weight-bold">Habilitadas para solicitudes</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-truck-loading fa-2x text-gray-300"></i>
@@ -63,15 +74,15 @@
     </div>
   </div>
 
-  <!-- Nodos Inactivos / listed = 0 -->
+  <!-- Nodos no habilitados / listed = 0 -->
   <div class="col-xl-3 col-md-6 mb-4">
     <div class="card border-left-warning shadow h-100 py-2">
       <div class="card-body">
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
-            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Sin Habilitar / Reserva</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">89 Ciudades</div>
-            <span class="text-xs text-warning">En proceso de apertura</span>
+            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Sin Habilitar</div>
+            <div id="node-kpi-unlisted" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-warning">No habilitadas para solicitudes</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-pause-circle fa-2x text-gray-300"></i>
@@ -88,8 +99,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Departamentos Cubiertos</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">9 de 9</div>
-            <span class="text-xs text-info font-weight-bold">Alcance nacional</span>
+            <div id="node-kpi-departments" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-info font-weight-bold">Departamentos con nodos activos</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-flag fa-2x text-gray-300"></i>
@@ -113,14 +124,19 @@
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownCitiesMenu">
         <div class="dropdown-header">Filtros:</div>
-        <a class="dropdown-item" href="#">Ver solo "Habilitadas" (listed = 1)</a>
-        <a class="dropdown-item" href="#">Ver solo "Sin habilitar" (listed = 0)</a>
+        <a class="dropdown-item" href="#" data-node-filter="all">Ver todas</a>
+        <a class="dropdown-item" href="#" data-node-filter="listed">Ver solo habilitadas</a>
+        <a class="dropdown-item" href="#" data-node-filter="unlisted">Ver solo sin habilitar</a>
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Exportar Excel</a>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-excel fa-sm mr-2 text-muted"></i>Exportar Excel (no disponible)
+        </span>
+        <a class="dropdown-item" href="#" id="print-nodes-list"><i class="fas fa-print fa-sm mr-2 text-primary"></i>Imprimir listado</a>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <div id="node-count-info" class="small text-muted mb-3" aria-live="polite">Cargando...</div>
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTableCities" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -134,155 +150,8 @@
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td class="font-weight-bold">#1</td>
-            <td class="font-weight-bold text-gray-800">La Paz</td>
-            <td>La Paz</td>
-            <td><code>-16.5000, -68.1193</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">6 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#2</td>
-            <td class="font-weight-bold text-gray-800">El Alto</td>
-            <td>La Paz</td>
-            <td><code>-16.5047, -68.1633</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">4 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#3</td>
-            <td class="font-weight-bold text-gray-800">Santa Cruz de la Sierra</td>
-            <td>Santa Cruz</td>
-            <td><code>-17.7833, -63.1821</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada (Sede)</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">8 rutas</td>
-            <td class="text-center">
-              <span class="badge badge-secondary px-2 py-1">Sede Principal</span>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#4</td>
-            <td class="font-weight-bold text-gray-800">Cochabamba</td>
-            <td>Cochabamba</td>
-            <td><code>-17.3895, -66.1568</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">7 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#5</td>
-            <td class="font-weight-bold text-gray-800">Sucre</td>
-            <td>Chuquisaca</td>
-            <td><code>-19.0333, -65.2627</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">4 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#6</td>
-            <td class="font-weight-bold text-gray-800">Oruro</td>
-            <td>Oruro</td>
-            <td><code>-17.9833, -67.1500</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">5 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#7</td>
-            <td class="font-weight-bold text-gray-800">Potosí</td>
-            <td>Potosí</td>
-            <td><code>-19.5836, -65.7531</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">4 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#15</td>
-            <td class="font-weight-bold text-gray-800">Montero</td>
-            <td>Santa Cruz</td>
-            <td><code>-17.3333, -63.2500</code></td>
-            <td class="text-center">
-              <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Habilitada</span>
-            </td>
-            <td class="text-center font-weight-bold text-primary">3 rutas</td>
-            <td class="text-center">
-              <button class="btn btn-danger btn-sm px-2 py-0" title="Deshabilitar para envíos">
-                <i class="fas fa-power-off mr-1"></i> Desactivar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#32</td>
-            <td class="font-weight-bold text-gray-800">Sica Sica</td>
-            <td>La Paz</td>
-            <td><code>-17.3333, -67.7167</code></td>
-            <td class="text-center">
-              <span class="badge badge-secondary px-2 py-1"><i class="fas fa-times-circle mr-1"></i>No Habilitada (listed=0)</span>
-            </td>
-            <td class="text-center text-muted">1 ruta</td>
-            <td class="text-center">
-              <button class="btn btn-success btn-sm px-2 py-0" title="Habilitar para envíos de carga">
-                <i class="fas fa-check mr-1"></i> Habilitar
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#33</td>
-            <td class="font-weight-bold text-gray-800">Charazani</td>
-            <td>La Paz</td>
-            <td><code>-15.1833, -68.9833</code></td>
-            <td class="text-center">
-              <span class="badge badge-secondary px-2 py-1"><i class="fas fa-times-circle mr-1"></i>No Habilitada (listed=0)</span>
-            </td>
-            <td class="text-center text-muted">1 ruta</td>
-            <td class="text-center">
-              <button class="btn btn-success btn-sm px-2 py-0" title="Habilitar para envíos de carga">
-                <i class="fas fa-check mr-1"></i> Habilitar
-              </button>
-            </td>
-          </tr>
+        <tbody id="node-rows">
+          <tr><td colspan="7" class="text-center text-muted py-4">Cargando ciudades...</td></tr>
         </tbody>
       </table>
     </div>
@@ -294,21 +163,22 @@
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title" id="modalNewCityLabel"><i class="fas fa-city mr-2"></i>Registrar Nuevo Nodo de Ciudad</h5>
+        <h5 class="modal-title" id="modalNewCityLabel"><i class="fas fa-city mr-2"></i><span id="node-form-title">Registrar Nuevo Nodo de Ciudad</span></h5>
         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="node-form">
         <div class="modal-body">
+          <div id="node-form-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Nombre de la Ciudad <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Yapacaní" required>
+              <label for="node-city-name" class="font-weight-bold small text-gray-700">Nombre de la Ciudad <span class="text-danger">*</span></label>
+              <input type="text" id="node-city-name" maxlength="50" class="form-control" placeholder="Ej. Yapacaní" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Departamento (State) <span class="text-danger">*</span></label>
-              <select class="form-control" required>
+              <label for="node-state" class="font-weight-bold small text-gray-700">Departamento <span class="text-danger">*</span></label>
+              <select id="node-state" class="form-control" required>
                 <option value="Santa Cruz">Santa Cruz</option>
                 <option value="Cochabamba">Cochabamba</option>
                 <option value="La Paz">La Paz</option>
@@ -323,29 +193,104 @@
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Latitud Decimal <span class="text-danger">*</span></label>
-              <input type="number" step="0.0001" class="form-control" placeholder="-17.4000" required>
+              <label for="node-latitude" class="font-weight-bold small text-gray-700">Latitud <span class="text-danger">*</span></label>
+              <input type="number" id="node-latitude" min="-90" max="90" step="any" class="form-control" placeholder="-17.4000" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Longitud Decimal <span class="text-danger">*</span></label>
-              <input type="number" step="0.0001" class="form-control" placeholder="-63.8333" required>
+              <label for="node-longitude" class="font-weight-bold small text-gray-700">Longitud <span class="text-danger">*</span></label>
+              <input type="number" id="node-longitude" min="-180" max="180" step="any" class="form-control" placeholder="-63.8333" required>
             </div>
           </div>
-          <div class="form-group mb-0">
+          <div id="node-listed-create-group" class="form-group mb-0">
             <div class="custom-control custom-checkbox">
               <input type="checkbox" class="custom-control-input" id="checkListed" checked>
               <label class="custom-control-label font-weight-bold text-gray-800" for="checkListed">
                 Habilitar de inmediato para solicitar envíos de carga (<code>listed = 1</code>)
               </label>
-              <small class="form-text text-muted">Don Freddy decide si una ciudad acepta fletes desde la plataforma.</small>
+              <small class="form-text text-muted">Habilita el nodo para solicitudes de envío; puede cambiarse después.</small>
             </div>
           </div>
+          <p id="node-listed-edit-note" class="small text-muted d-none mb-0">
+            El estado de habilitación se modifica por separado con la acción Habilitar/Deshabilitar.
+          </p>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-primary" data-dismiss="modal">
-            <i class="fas fa-save mr-1"></i> Guardar Ciudad
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save mr-1"></i><span id="node-form-submit-label"> Guardar Ciudad</span>
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Detalle del nodo -->
+<div class="modal fade" id="modalNodeDetail" tabindex="-1" role="dialog" aria-labelledby="modalNodeDetailLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title font-weight-bold" id="modalNodeDetailLabel"><i class="fas fa-city mr-2"></i><span id="node-detail-name"></span></h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="node-detail-error" class="alert alert-danger d-none" role="alert"></div>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">ID del nodo:</span>
+            <span id="node-detail-id"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Departamento:</span>
+            <span id="node-detail-state"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Latitud:</span>
+            <code id="node-detail-latitude"></code>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Longitud:</span>
+            <code id="node-detail-longitude"></code>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Habilitada para solicitudes:</span>
+            <span id="node-detail-listed"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Rutas conectadas:</span>
+            <span id="node-detail-routes"></span>
+          </li>
+        </ul>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Confirmar baja lógica -->
+<div class="modal fade" id="modalDeleteNode" tabindex="-1" role="dialog" aria-labelledby="modalDeleteNodeLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title font-weight-bold" id="modalDeleteNodeLabel">Dar de baja nodo</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="delete-node-form">
+        <div class="modal-body">
+          <div id="delete-node-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="delete-node-id">
+          <p>¿Confirmas dar de baja el nodo <strong id="delete-node-name"></strong>?</p>
+          <div id="delete-node-routes-warning" class="alert alert-warning small mb-0"></div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">Confirmar baja lógica</button>
         </div>
       </form>
     </div>
@@ -354,29 +299,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- DataTables Scripts -->
 <script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTableCities').DataTable({
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ ciudades",
-        "sZeroRecords":    "No se encontraron ciudades",
-        "sEmptyTable":     "No hay ciudades registradas",
-        "sInfo":           "Mostrando _START_ a _END_ de _TOTAL_ ciudades",
-        "sInfoEmpty":      "Mostrando 0 a 0 de 0 ciudades",
-        "sInfoFiltered":   "(filtrado de _MAX_ registros totales)",
-        "sSearch":         "Buscar ciudad o depto:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/cities.js' %}"></script>
 {% endblock %}

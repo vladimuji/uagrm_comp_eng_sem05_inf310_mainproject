@@ -45,10 +45,6 @@
         <h2>Project structure</h2>
         <pre><code>
             00-code/
-            ├── .env
-            ├── .env_sample
-            ├── .gitignore
-            ├── db.sqlite3
             ├── config/
             │   ├── __init__.py
             │   ├── asgi.py
@@ -57,14 +53,14 @@
             │   └── wsgi.py
             ├── datastructures/
             │   ├── bin_tree/
+            │   │   ├── data/
             │   │   ├── avl_tree.py
             │   │   ├── binary_tree.py
+            │   │   ├── bmway_tree.py
             │   │   ├── bplus_tree.py
             │   │   ├── expression_tree.py
-            │   │   ├── search_binary_tree.py
-            │   │   ├── bmway_tree.py
             │   │   ├── mway_search_tree.py
-            │   │   └── data/
+            │   │   └── search_binary_tree.py
             │   ├── data/
             │   │   ├── __init__.py
             │   │   ├── city_node.py
@@ -74,17 +70,18 @@
             │   │   ├── minimax_agent.py
             │   │   └── ml_agent.py
             │   ├── graph/
-            │   │   ├── graph.py
+            │   │   ├── data/
+            │   │   │   ├── adjacent_with_weight.py
+            │   │   │   ├── edge.py
+            │   │   │   └── union_find.py
             │   │   ├── digraph.py
-            │   │   ├── wgraph.py
+            │   │   ├── graph.py
+            │   │   ├── graph_adj_matrix.py
             │   │   ├── graph_algorithms.py
-            │   │   └── data/
-            │   │       ├── adjacent_with_weight.py
-            │   │       ├── edge.py
-            │   │       └── union_find.py
+            │   │   └── wgraph.py
             │   └── heap/
-            │       ├── i_heap.py
             │       ├── abstract_heap.py
+            │       ├── i_heap.py
             │       ├── max_heap.py
             │       └── min_heap.py
             ├── exercices/
@@ -93,81 +90,164 @@
             │   └── tic_tac_toe_strategy.py
             ├── logistics/
             │   ├── data/
+            │   │   ├── db/
+            │   │   │   ├── functions/
+            │   │   │   │   ├── dashboard/
+            │   │   │   │   │   └── dash_functions.sql
+            │   │   │   │   └── tictactoe/
+            │   │   │   │       └── fn_get_winner.sql
+            │   │   │   ├── procedures/
+            │   │   │   │   ├── dashboard/
+            │   │   │   │   │   └── dash_procedures.sql
+            │   │   │   │   └── tictactoe/
+            │   │   │   │       ├── sp_create_game.sql
+            │   │   │   │       ├── sp_get_game.sql
+            │   │   │   │       └── sp_make_move.sql
+            │   │   │   ├── triggers/
+            │   │   │   │   ├── dashboard/
+            │   │   │   │   │   └── dash_triggers.sql
+            │   │   │   │   └── tictactoe/
+            │   │   │   │       └── trg_audit_game_moves.sql
+            │   │   │   ├── backend-sql.md
+            │   │   │   ├── DB.md
+            │   │   │   ├── db_ddl.sql
+            │   │   │   ├── db_dml.sql
+            │   │   │   ├── demo_data.sql
+            │   │   │   ├── django_auth.sql
+            │   │   │   ├── logistics_mssql.sql
+            │   │   │   ├── logistics_mssql_updated.sql
+            │   │   │   ├── logistics_mysql.sql
+            │   │   │   ├── tictactoe_game.sql
+            │   │   │   └── TMP.sql
             │   │   ├── edges.json
             │   │   ├── edges_copy.json
             │   │   ├── nodes.json
-            │   │   ├── nodes_copy.json
-            │   │   └── db/
-            │   │       ├── logistics_mysql.sql
-            │   │       ├── logistics_mssql.sql
-            │   │       ├── functions/
-            │   │       │   ├── fn_node_exists.sql
-            │   │       │   └── tictactoe/
-            │   │       │       └── fn_get_winner.sql
-            │   │       ├── procedures/
-            │   │       │   ├── sp_delete_node.sql
-            │   │       │   ├── sp_get_all_nodes.sql
-            │   │       │   ├── sp_insert_node.sql
-            │   │       │   ├── sp_reset_nodes_edges.sql
-            │   │       │   └── tictactoe/
-            │   │       │       ├── sp_create_games.sql
-            │   │       │       ├── sp_get_games.sql
-            │   │       │       └── sp_make_mode.sql
-            │   │       └── triggers/
-            │   │           ├── trg_audit_nodes.sql
-            │   │           └── tictactoe/
-            │   │               └── trg_audit_game_move.sql
+            │   │   └── nodes_copy.json
             │   ├── migrations/
+            │   │   ├── 0001_initial.py
             │   │   └── __init__.py
             │   ├── models/
             │   │   ├── __init__.py
             │   │   ├── node.py
-            │   │   └── route.py
+            │   │   ├── route.py
+            │   │   └── user.py
             │   ├── services/
+            │   │   ├── audit_log_service.py
+            │   │   ├── car_owners_service.py
+            │   │   ├── cargo_services_service.py
+            │   │   ├── cars_service.py
+            │   │   ├── customers_service.py
             │   │   ├── dashboard_service.py
+            │   │   ├── drivers_service.py
             │   │   ├── game_service.py
             │   │   ├── graph_service.py
             │   │   ├── heap_service.py
+            │   │   ├── nodes_service.py
+            │   │   ├── payments_service.py
+            │   │   ├── routes_service.py
             │   │   ├── sql_game_service.py
             │   │   ├── sql_node_service.py
-            │   │   └── tree_service.py
+            │   │   ├── sql_result_service.py
+            │   │   ├── staff_service.py
+            │   │   ├── tree_service.py
+            │   │   ├── user_contacts_service.py
+            │   │   └── zones_service.py
             │   ├── static/
             │   │   └── logistics/
             │   │       ├── admin/
+            │   │       │   ├── css/
+            │   │       │   │   ├── sb-admin-2.css
+            │   │       │   │   └── sb-admin-2.min.css
+            │   │       │   ├── img/
+            │   │       │   │   ├── undraw_posting_photo.svg
+            │   │       │   │   ├── undraw_profile.svg
+            │   │       │   │   ├── undraw_profile_1.svg
+            │   │       │   │   ├── undraw_profile_2.svg
+            │   │       │   │   ├── undraw_profile_3.svg
+            │   │       │   │   └── undraw_rocket.svg
+            │   │       │   ├── js/
+            │   │       │   │   ├── demo/
+            │   │       │   │   │   ├── chart-area-demo.js
+            │   │       │   │   │   ├── chart-bar-demo.js
+            │   │       │   │   │   ├── chart-pie-demo.js
+            │   │       │   │   │   └── datatables-demo.js
+            │   │       │   │   ├── cargo_services.js
+            │   │       │   │   ├── dashboard.js
+            │   │       │   │   ├── sb-admin-2.js
+            │   │       │   │   └── sb-admin-2.min.js
+            │   │       │   └── vendor/
             │   │       ├── css/
             │   │       │   └── styles.css
-            │   │       ├── js/
-            │   │       │   └── menu.js
-            │   │       └── images/
+            │   │       ├── images/
+            │   │       └── js/
+            │   │           └── menu.js
             │   ├── templates/
             │   │   └── logistics/
             │   │       ├── admin/
+            │   │       │   ├── catalogs/
+            │   │       │   │   ├── payment_methods.html
+            │   │       │   │   └── service_statuses.html
+            │   │       │   ├── fleet/
+            │   │       │   │   └── vehicles.html
+            │   │       │   ├── geography/
+            │   │       │   │   ├── cities.html
+            │   │       │   │   ├── route_map.html
+            │   │       │   │   ├── routes.html
+            │   │       │   │   └── zones.html
+            │   │       │   ├── operations/
+            │   │       │   │   ├── cargo_services.html
+            │   │       │   │   └── payments.html
+            │   │       │   ├── people/
+            │   │       │   │   ├── car_owners.html
+            │   │       │   │   ├── customers.html
+            │   │       │   │   ├── drivers.html
+            │   │       │   │   └── staff.html
+            │   │       │   ├── system/
+            │   │       │   │   └── audit_log.html
             │   │       │   ├── base_admin.html
             │   │       │   ├── dashboard.html
             │   │       │   └── login.html
+            │   │       ├── partials/
+            │   │       │   └── menu.html
             │   │       ├── base.html
-            │   │       ├── index.html
             │   │       ├── graph_view.html
-            │   │       ├── tree_view.html
             │   │       ├── heap_view.html
+            │   │       ├── index.html
             │   │       ├── map_view.html
             │   │       ├── tictactoe_view.html
-            │   │       └── partials/
-            │   │           └── menu.html
+            │   │       └── tree_view.html
             │   ├── views/
             │   │   ├── __init__.py
-            │   │   ├── views.py
-            │   │   ├── system_views.py
+            │   │   ├── api_views.py
+            │   │   ├── audit_log_api_views.py
+            │   │   ├── car_owners_api_views.py
+            │   │   ├── cargo_services_api_views.py
+            │   │   ├── cars_api_views.py
+            │   │   ├── customers_api_views.py
+            │   │   ├── dashboard_api_views.py
             │   │   ├── dashboard_views.py
-            │   │   └── api_views.py
+            │   │   ├── drivers_api_views.py
+            │   │   ├── nodes_api_views.py
+            │   │   ├── payments_api_views.py
+            │   │   ├── routes_api_views.py
+            │   │   ├── staff_api_views.py
+            │   │   ├── system_views.py
+            │   │   ├── user_contacts_api_views.py
+            │   │   ├── views.py
+            │   │   └── zones_api_views.py
             │   ├── __init__.py
             │   ├── admin.py
             │   ├── apps.py
+            │   ├── middleware.py
+            │   ├── test_audit_context.py
             │   └── tests.py
+            ├── .env
             ├── .env_sample
+            ├── .gitignore
+            ├── db.sqlite3
+            ├── License.md
             ├── main.py
             ├── manage.py
-            ├── License.md
             ├── README.md
             └── requirements.txt
         </code></pre>

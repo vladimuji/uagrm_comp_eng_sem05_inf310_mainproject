@@ -8,6 +8,17 @@
 {% endblock %}
 
 {% block content %}
+<div
+  id="staff-api-urls"
+  class="d-none"
+  data-list-url="{% url 'staff-api' %}"
+  data-create-url="{% url 'staff-api' %}"
+  data-kpis-url="{% url 'staff-kpis-api' %}"
+  data-nodes-url="{% url 'staff-nodes-api' %}"
+  data-detail-url-template="{% url 'staff-detail-api' 0 %}">
+</div>
+<div id="staff-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
@@ -34,7 +45,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Personal Staff</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">8 Miembros</div>
+            <div id="staff-kpi-total" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-muted">Gestión administrativa</span>
           </div>
           <div class="col-auto">
@@ -52,7 +63,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Administradores Generales</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">2 SuperAdmins</div>
+            <div id="staff-kpi-admins" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-danger font-weight-bold"><i class="fas fa-key"></i> Acceso total al sistema</span>
           </div>
           <div class="col-auto">
@@ -70,7 +81,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Encargados Regionales</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">6 Encargados</div>
+            <div id="staff-kpi-regional" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-info">Verificación en ciudades</span>
           </div>
           <div class="col-auto">
@@ -88,8 +99,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Ciudades con Personal</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">5 Nodos</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-check-circle"></i> Santa Cruz, CBBA, LPZ, Sucre, Montero</span>
+            <div id="staff-kpi-nodes" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-success font-weight-bold">Nodos con personal asignado</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-city fa-2x text-gray-300"></i>
@@ -113,11 +124,14 @@
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownStaffMenu">
         <div class="dropdown-header">Exportar nómina:</div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Descargar Excel</a>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-excel fa-sm mr-2 text-muted"></i>Descargar Excel (no disponible)
+        </span>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <div class="small text-muted mb-3" id="staff-count-info" aria-live="polite">Cargando...</div>
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTableStaff" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -133,112 +147,8 @@
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td class="font-weight-bold">#S-001</td>
-            <td>3214567 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Don Freddy Rojas Vargas</div>
-              <small class="text-muted">Director General</small>
-            </td>
-            <td>freddy.rojas@transfreddy.bo</td>
-            <td><i class="fas fa-mobile-alt text-primary mr-1"></i>77098123</td>
-            <td><span class="badge badge-danger px-2 py-1"><i class="fas fa-shield-alt mr-1"></i>Administrador General</span></td>
-            <td><span class="badge badge-dark">Sede Central (Santa Cruz)</span></td>
-            <td><span class="badge badge-success">Activo</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Perfil" data-toggle="modal" data-target="#modalStaffDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#S-002</td>
-            <td>5412987 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Lic. Roberto Paz Soldán</div>
-              <small class="text-muted">Jefe de Operaciones</small>
-            </td>
-            <td>roberto.paz@transfreddy.bo</td>
-            <td><i class="fas fa-mobile-alt text-primary mr-1"></i>76044551</td>
-            <td><span class="badge badge-danger px-2 py-1"><i class="fas fa-shield-alt mr-1"></i>Administrador General</span></td>
-            <td><span class="badge badge-dark">Sede Central (Santa Cruz)</span></td>
-            <td><span class="badge badge-success">Activo</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Perfil" data-toggle="modal" data-target="#modalStaffDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#S-003</td>
-            <td>6129840 CB</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Gonzalo Albarracín</div>
-              <small class="text-muted">Encargado de Verificación CBBA</small>
-            </td>
-            <td>gonzalo.cbba@transfreddy.bo</td>
-            <td><i class="fas fa-mobile-alt text-primary mr-1"></i>72019283</td>
-            <td><span class="badge badge-primary px-2 py-1"><i class="fas fa-user-check mr-1"></i>Personal de Apoyo</span></td>
-            <td><span class="badge badge-info">Cochabamba</span></td>
-            <td><span class="badge badge-success">Activo</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Perfil">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#S-004</td>
-            <td>4981203 LP</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Sonia Quispe Ticona</div>
-              <small class="text-muted">Encargada de Verificación La Paz</small>
-            </td>
-            <td>sonia.lpz@transfreddy.bo</td>
-            <td><i class="fas fa-mobile-alt text-primary mr-1"></i>71543210</td>
-            <td><span class="badge badge-primary px-2 py-1"><i class="fas fa-user-check mr-1"></i>Personal de Apoyo</span></td>
-            <td><span class="badge badge-info">La Paz / El Alto</span></td>
-            <td><span class="badge badge-success">Activo</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Perfil">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#S-005</td>
-            <td>7120934 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Javier Montero Roca</div>
-              <small class="text-muted">Encargado Sub-sede Montero</small>
-            </td>
-            <td>javier.montero@transfreddy.bo</td>
-            <td><i class="fas fa-mobile-alt text-primary mr-1"></i>78012903</td>
-            <td><span class="badge badge-primary px-2 py-1"><i class="fas fa-user-check mr-1"></i>Personal de Apoyo</span></td>
-            <td><span class="badge badge-info">Montero / Warnes</span></td>
-            <td><span class="badge badge-success">Activo</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Perfil">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-            </td>
-          </tr>
+        <tbody id="staff-rows">
+          <tr><td colspan="9" class="text-center text-muted py-4">Cargando personal...</td></tr>
         </tbody>
       </table>
     </div>
@@ -255,61 +165,63 @@
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="new-staff-form">
         <div class="modal-body">
+          <div id="new-staff-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Nombre Completo <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Gonzalo Albarracín" required>
+              <label for="new-staff-first-name" class="font-weight-bold small text-gray-700">Nombres <span class="text-danger">*</span></label>
+              <input type="text" id="new-staff-first-name" maxlength="150" class="form-control" placeholder="Ej. Gonzalo" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Carnet de Identidad (C.I.) <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 6129840 CB" required>
+              <label for="new-staff-last-name" class="font-weight-bold small text-gray-700">Apellidos</label>
+              <input type="text" id="new-staff-last-name" maxlength="150" class="form-control" placeholder="Ej. Albarracín">
             </div>
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Correo Electrónico (Usuario de Acceso) <span class="text-danger">*</span></label>
-              <input type="email" class="form-control" placeholder="usuario@transfreddy.bo" required>
+              <label for="new-staff-ci" class="font-weight-bold small text-gray-700">Carnet de Identidad (C.I.) <span class="text-danger">*</span></label>
+              <input type="text" id="new-staff-ci" maxlength="20" class="form-control" placeholder="Ej. 6129840 CB" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Contraseña Provisional <span class="text-danger">*</span></label>
-              <input type="password" class="form-control" placeholder="••••••••" required>
+              <label for="new-staff-email" class="font-weight-bold small text-gray-700">Correo Electrónico (Usuario de Acceso) <span class="text-danger">*</span></label>
+              <input type="email" id="new-staff-email" maxlength="254" class="form-control" placeholder="usuario@transfreddy.bo" required>
             </div>
           </div>
           <div class="row">
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Teléfono Celular <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 72019283" required>
+              <label for="new-staff-password" class="font-weight-bold small text-gray-700">Contraseña Provisional <span class="text-danger">*</span></label>
+              <input type="password" id="new-staff-password" class="form-control" autocomplete="new-password" required>
             </div>
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Rol Administrativo <span class="text-danger">*</span></label>
-              <select class="form-control" required>
-                <option value="0">Personal de Apoyo (Encargado Regional)</option>
-                <option value="1">Administrador General (is_admin = 1)</option>
-              </select>
+              <label for="new-staff-mobile" class="font-weight-bold small text-gray-700">Teléfono Celular <span class="text-danger">*</span></label>
+              <input type="text" id="new-staff-mobile" maxlength="20" class="form-control" placeholder="Ej. 72019283" required>
             </div>
             <div class="col-md-4 form-group">
-              <label class="font-weight-bold small text-gray-700">Ciudad / Nodo Asignado <span class="text-danger">*</span></label>
-              <select class="form-control" required>
-                <option value="1">Santa Cruz de la Sierra</option>
-                <option value="4">Cochabamba</option>
-                <option value="1">La Paz / El Alto</option>
-                <option value="5">Sucre</option>
-                <option value="15">Montero</option>
-                <option value="6">Oruro</option>
-                <option value="8">Tarija</option>
+              <label for="new-staff-role" class="font-weight-bold small text-gray-700">Rol Administrativo <span class="text-danger">*</span></label>
+              <select id="new-staff-role" class="form-control" required>
+                <option value="false" selected>Personal de Apoyo (Encargado Regional)</option>
+                <option value="true">Administrador General</option>
               </select>
             </div>
           </div>
           <div class="form-group">
-            <label class="font-weight-bold small text-gray-700">Dirección de Oficina o Residencia</label>
-            <input type="text" class="form-control" placeholder="Ej. Calle España #340, Zona Central, Cochabamba">
+            <label for="new-staff-node" class="font-weight-bold small text-gray-700">Ciudad / Nodo Asignado <span id="new-staff-node-required" class="text-danger">*</span></label>
+            <select id="new-staff-node" class="form-control">
+              <option value="">Cargando nodos disponibles...</option>
+            </select>
+            <small id="new-staff-node-hint" class="form-text text-muted">
+              El personal regional requiere un nodo; los administradores generales no tienen nodo asignado.
+            </small>
+          </div>
+          <div class="form-group mb-0">
+            <label for="new-staff-address" class="font-weight-bold small text-gray-700">Dirección de Oficina o Residencia</label>
+            <input type="text" id="new-staff-address" maxlength="200" class="form-control" placeholder="Ej. Calle España #340, Zona Central">
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-primary" data-dismiss="modal">
+          <button type="submit" class="btn btn-primary">
             <i class="fas fa-save mr-1"></i> Registrar Staff
           </button>
         </div>
@@ -329,68 +241,140 @@
         </button>
       </div>
       <div class="modal-body">
+        <div id="staff-detail-error" class="alert alert-danger d-none" role="alert"></div>
         <div class="text-center mb-3">
           <div class="icon-circle bg-danger text-white mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; border-radius: 100%;">
             <i class="fas fa-user-shield fa-2x"></i>
           </div>
-          <h5 class="font-weight-bold text-gray-800 mb-0">Don Freddy Rojas Vargas</h5>
-          <span class="badge badge-danger">Administrador General (is_admin = True)</span>
+          <h5 id="detail-staff-name" class="font-weight-bold text-gray-800 mb-0">Personal Staff</h5>
+          <span id="detail-staff-role" class="badge badge-primary"></span>
         </div>
         <ul class="list-group list-group-flush small">
           <li class="list-group-item d-flex justify-content-between">
             <span class="font-weight-bold">Carnet de Identidad:</span>
-            <span>3214567 SC</span>
+            <span id="detail-staff-ci"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
             <span class="font-weight-bold">Usuario / Email:</span>
-            <span>freddy.rojas@transfreddy.bo</span>
+            <span id="detail-staff-email"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
             <span class="font-weight-bold">Teléfono de Contacto:</span>
-            <span>77098123</span>
+            <span id="detail-staff-mobile"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Jurisdicción:</span>
-            <span>Sede Central Santa Cruz / Cobertura Nacional</span>
+            <span class="font-weight-bold">Nodo asignado:</span>
+            <span id="detail-staff-city"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Funciones principales:</span>
-            <span class="text-right">Verificación de nuevos choferes, altas de camiones y fijación de tarifas</span>
+            <span class="font-weight-bold">Estado:</span>
+            <span id="detail-staff-status"></span>
           </li>
         </ul>
       </div>
-      <div class="modal-footer bg-light">
+      <div class="modal-footer bg-light justify-content-between">
+        <button type="button" id="staff-detail-contacts-btn" class="btn btn-outline-primary btn-sm">
+          <i class="fas fa-address-book mr-1"></i> Gestionar Teléfonos y Direcciones
+        </button>
         <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Modal: Editar Staff -->
+<div class="modal fade" id="modalEditStaff" tabindex="-1" role="dialog" aria-labelledby="modalEditStaffLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title" id="modalEditStaffLabel"><i class="fas fa-user-edit mr-2"></i>Editar Miembro del Staff</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="edit-staff-form">
+        <div class="modal-body">
+          <div id="edit-staff-error" class="alert alert-danger d-none" role="alert"></div>
+          <div id="edit-staff-role-warning" class="alert alert-warning d-none" role="alert">
+            Este registro de administrador tiene un nodo asignado, combinación no permitida. Al guardar como administrador general, el nodo se enviará como NULL.
+          </div>
+          <input type="hidden" id="edit-staff-id">
+          <div class="row">
+            <div class="col-md-6 form-group">
+              <label for="edit-staff-first-name" class="font-weight-bold small">Nombres <span class="text-danger">*</span></label>
+              <input type="text" id="edit-staff-first-name" class="form-control" maxlength="150" required>
+            </div>
+            <div class="col-md-6 form-group">
+              <label for="edit-staff-last-name" class="font-weight-bold small">Apellidos</label>
+              <input type="text" id="edit-staff-last-name" class="form-control" maxlength="150">
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 form-group">
+              <label for="edit-staff-ci" class="font-weight-bold small">C.I. <span class="text-danger">*</span></label>
+              <input type="text" id="edit-staff-ci" class="form-control" maxlength="20" required>
+            </div>
+            <div class="col-md-6 form-group">
+              <label for="edit-staff-email" class="font-weight-bold small">Correo Electrónico <span class="text-danger">*</span></label>
+              <input type="email" id="edit-staff-email" class="form-control" maxlength="254" required>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 form-group">
+              <label for="edit-staff-role" class="font-weight-bold small">Rol Administrativo <span class="text-danger">*</span></label>
+              <select id="edit-staff-role" class="form-control" required>
+                <option value="false">Personal de Apoyo (Encargado Regional)</option>
+                <option value="true">Administrador General</option>
+              </select>
+            </div>
+            <div class="col-md-6 form-group">
+              <label for="edit-staff-node" class="font-weight-bold small">Ciudad / Nodo Asignado <span id="edit-staff-node-required" class="text-danger">*</span></label>
+              <select id="edit-staff-node" class="form-control">
+                <option value="">Cargando nodos disponibles...</option>
+              </select>
+              <small id="edit-staff-node-hint" class="form-text text-muted">
+                El personal regional requiere un nodo; los administradores generales no tienen nodo asignado.
+              </small>
+            </div>
+          </div>
+          <small class="form-text text-muted">La contraseña no se modifica desde esta pantalla.</small>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Dar de Baja Staff -->
+<div class="modal fade" id="modalDeleteStaff" tabindex="-1" role="dialog" aria-labelledby="modalDeleteStaffLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="modalDeleteStaffLabel"><i class="fas fa-user-slash mr-2"></i>Dar de Baja Staff</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="delete-staff-form">
+        <div class="modal-body">
+          <div id="delete-staff-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="delete-staff-id">
+          <p class="mb-0">¿Seguro que deseas retirar el acceso de <strong id="delete-staff-name"></strong>?</p>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">Confirmar baja</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% include "logistics/admin/people/_user_contacts_modal.html" %}
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="{% static 'logistics/admin/js/user_contacts.js' %}"></script>
 <!-- DataTables Scripts -->
 <script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTableStaff').DataTable({
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ miembros",
-        "sZeroRecords":    "No se encontró personal",
-        "sEmptyTable":     "No hay miembros de staff registrados",
-        "sInfo":           "Mostrando _START_ a _END_ de _TOTAL_ miembros",
-        "sInfoEmpty":      "Mostrando 0 a 0 de 0 miembros",
-        "sInfoFiltered":   "(filtrado de _MAX_ registros totales)",
-        "sSearch":         "Buscar personal:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/staff.js' %}"></script>
 {% endblock %}

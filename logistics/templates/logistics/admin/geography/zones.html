@@ -8,6 +8,17 @@
 {% endblock %}
 
 {% block content %}
+<div
+  id="zone-api-urls"
+  class="d-none"
+  data-list-url="{% url 'zone-list-create-api' %}"
+  data-create-url="{% url 'zone-list-create-api' %}"
+  data-kpis-url="{% url 'zone-kpis-api' %}"
+  data-coverage-types-url="{% url 'zone-coverage-types-api' %}"
+  data-detail-url-template="{% url 'zone-detail-api' 0 %}">
+</div>
+<div id="zone-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
@@ -34,7 +45,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Zonas Registradas</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">14 Zonas</div>
+            <div id="zone-kpi-total" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-muted">Radio urbano y satélites</span>
           </div>
           <div class="col-auto">
@@ -51,9 +62,9 @@
       <div class="card-body">
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
-            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Santa Cruz (Anillos)</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">8 Distritos</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-check"></i> 1er al 8vo Anillo</span>
+            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Zonas tipo Anillo</div>
+            <div id="zone-kpi-rings" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-success font-weight-bold">Según clasificación de cobertura</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-bullseye fa-2x text-gray-300"></i>
@@ -70,8 +81,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Municipios Satélites</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">6 Sub-regiones</div>
-            <span class="text-xs text-info">Warnes, Montero, La Guardia, Cotoca</span>
+            <div id="zone-kpi-satellites" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-info">Según clasificación de cobertura</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-city fa-2x text-gray-300"></i>
@@ -88,8 +99,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Zona con Mayor Demanda</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">Equipetrol / Norte</div>
-            <span class="text-xs text-warning font-weight-bold">42% de los viajes</span>
+            <div id="zone-kpi-demand-zone" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span id="zone-kpi-demand-detail" class="text-xs text-warning font-weight-bold">Cargando demanda mensual...</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-chart-line fa-2x text-gray-300"></i>
@@ -113,11 +124,15 @@
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownZonesMenu">
         <div class="dropdown-header">Opciones:</div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Exportar Excel</a>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-excel fa-sm mr-2 text-muted"></i>Exportar Excel (no disponible)
+        </span>
+        <a class="dropdown-item" href="#" id="print-zones-list"><i class="fas fa-print fa-sm mr-2 text-primary"></i>Imprimir listado</a>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <div id="zone-count-info" class="small text-muted mb-3" aria-live="polite">Cargando...</div>
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTableZones" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -127,121 +142,12 @@
             <th>Descripción / Cobertura</th>
             <th>Coordenadas (Lat / Lng)</th>
             <th>Tarifa Base Sugerida</th>
-            <th>Servicios Activos</th>
+            <th>Servicios del Mes</th>
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td class="font-weight-bold">#Z-01</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Zona Norte / Equipetrol</div>
-              <small class="badge badge-primary">Santa Cruz Central</small>
-            </td>
-            <td>Comprende del 1er al 4to Anillo (Av. San Martín, Busch, Monseñor Rivero)</td>
-            <td><code>-17.7681, -63.1902</code></td>
-            <td class="font-weight-bold text-success">Bs. 250.00</td>
-            <td><span class="badge badge-success px-2 py-1">28 fletes</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle" data-toggle="modal" data-target="#modalZoneDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#Z-02</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Parque Industrial</div>
-              <small class="badge badge-primary">Santa Cruz Este</small>
-            </td>
-            <td>Galpones industriales, Mz. 1 a 40, Pampa de la Isla, Av. Virgen de Cotoca</td>
-            <td><code>-17.7650, -63.1410</code></td>
-            <td class="font-weight-bold text-success">Bs. 350.00</td>
-            <td><span class="badge badge-success px-2 py-1">19 fletes</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#Z-03</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Plan 3000 / Ciudadela</div>
-              <small class="badge badge-primary">Santa Cruz Sur-Este</small>
-            </td>
-            <td>Rotonda del Plan 3000, El Quior, Av. Paurito hasta 8vo Anillo</td>
-            <td><code>-17.8285, -63.1365</code></td>
-            <td class="font-weight-bold text-success">Bs. 280.00</td>
-            <td><span class="badge badge-success px-2 py-1">14 fletes</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#Z-04</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Montero Metropolitano</div>
-              <small class="badge badge-info">Satélite Norte</small>
-            </td>
-            <td>Conexión Carretera al Norte, Guabirá, Plaza Principal y área comercial</td>
-            <td><code>-17.3333, -63.2500</code></td>
-            <td class="font-weight-bold text-success">Bs. 550.00</td>
-            <td><span class="badge badge-success px-2 py-1">11 fletes</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#Z-05</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Warnes Industrial</div>
-              <small class="badge badge-info">Satélite Norte</small>
-            </td>
-            <td>Zona Satélite Norte, Fábrica PIL, Cervecería y Planta de Cemento</td>
-            <td><code>-17.5142, -63.1667</code></td>
-            <td class="font-weight-bold text-success">Bs. 480.00</td>
-            <td><span class="badge badge-success px-2 py-1">9 fletes</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Detalle">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Eliminar">
-                <i class="fas fa-trash"></i>
-              </button>
-            </td>
-          </tr>
+        <tbody id="zone-rows">
+          <tr><td colspan="7" class="text-center text-muted py-4">Cargando zonas...</td></tr>
         </tbody>
       </table>
     </div>
@@ -253,45 +159,52 @@
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title" id="modalNewZoneLabel"><i class="fas fa-map-pin mr-2"></i>Registrar Nueva Zona Geográfica</h5>
+        <h5 class="modal-title" id="modalNewZoneLabel"><i class="fas fa-map-pin mr-2"></i><span id="zone-form-title">Registrar Nueva Zona Geográfica</span></h5>
         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="zone-form">
         <div class="modal-body">
+          <div id="zone-form-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
-            <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Nombre de la Zona <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Doble Vía La Guardia (Km 1 al 12)" required>
+            <div class="col-md-4 form-group">
+              <label for="zone-name" class="font-weight-bold small text-gray-700">Nombre de la Zona <span class="text-danger">*</span></label>
+              <input type="text" id="zone-name" maxlength="100" class="form-control" placeholder="Ej. Doble Vía La Guardia" required>
             </div>
-            <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Tarifa Base Sugerida (Bs.) <span class="text-danger">*</span></label>
+            <div class="col-md-4 form-group">
+              <label for="zone-coverage-type" class="font-weight-bold small text-gray-700">Tipo de Cobertura <span class="text-danger">*</span></label>
+              <select id="zone-coverage-type" class="form-control" required>
+                <option value="">Cargando tipos de cobertura...</option>
+              </select>
+            </div>
+            <div class="col-md-4 form-group">
+              <label for="zone-base-fare" class="font-weight-bold small text-gray-700">Tarifa Base Sugerida (Bs.) <span class="text-danger">*</span></label>
               <div class="input-group">
                 <div class="input-group-prepend"><span class="input-group-text">Bs.</span></div>
-                <input type="number" step="10" class="form-control" placeholder="300.00" required>
+                <input type="number" id="zone-base-fare" min="0" max="9999999999.99" step="0.01" inputmode="decimal" class="form-control" placeholder="300.00" required>
               </div>
             </div>
           </div>
           <div class="form-group">
-            <label class="font-weight-bold small text-gray-700">Descripción y Puntos de Referencia <span class="text-danger">*</span></label>
-            <textarea class="form-control" rows="2" placeholder="Detallar anillos que abarca, avenidas principales y restricciones horarias..." required></textarea>
+            <label for="zone-description" class="font-weight-bold small text-gray-700">Descripción y Puntos de Referencia <span class="text-danger">*</span></label>
+            <textarea id="zone-description" maxlength="200" class="form-control" rows="2" placeholder="Describa el alcance y puntos de referencia de la zona." required></textarea>
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Latitud Central</label>
-              <input type="text" class="form-control" placeholder="Ej. -17.7833">
+              <label for="zone-latitude" class="font-weight-bold small text-gray-700">Latitud</label>
+              <input type="text" id="zone-latitude" maxlength="50" class="form-control" placeholder="Ej. -17.7833">
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Longitud Central</label>
-              <input type="text" class="form-control" placeholder="Ej. -63.1821">
+              <label for="zone-longitude" class="font-weight-bold small text-gray-700">Longitud</label>
+              <input type="text" id="zone-longitude" maxlength="50" class="form-control" placeholder="Ej. -63.1821">
             </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-primary" data-dismiss="modal">
-            <i class="fas fa-save mr-1"></i> Registrar Zona
+          <button type="submit" id="zone-form-submit" class="btn btn-primary">
+            <i class="fas fa-save mr-1"></i><span id="zone-form-submit-label"> Registrar Zona</span>
           </button>
         </div>
       </form>
@@ -304,32 +217,41 @@
   <div class="modal-dialog modal-dialog-centered" role="document">
     <div class="modal-content">
       <div class="modal-header bg-info text-white">
-        <h5 class="modal-title font-weight-bold" id="modalZoneDetailLabel"><i class="fas fa-map-marked-alt mr-2"></i>Zona Norte / Equipetrol</h5>
+        <h5 class="modal-title font-weight-bold" id="modalZoneDetailLabel"><i class="fas fa-map-marked-alt mr-2"></i><span id="zone-detail-name"></span></h5>
         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
       <div class="modal-body">
+        <div id="zone-detail-error" class="alert alert-danger d-none" role="alert"></div>
         <ul class="list-group list-group-flush small">
           <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Código de Zona:</span>
-            <span>#Z-01</span>
+            <span class="font-weight-bold">ID de zona:</span>
+            <span id="zone-detail-id"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Tipo de cobertura:</span>
+            <span id="zone-detail-coverage-type"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
             <span class="font-weight-bold">Tarifa Base Sugerida:</span>
-            <span class="font-weight-bold text-success">Bs. 250.00</span>
+            <span id="zone-detail-base-fare" class="font-weight-bold text-success"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Coordenadas GPS:</span>
-            <span><code>-17.7681, -63.1902</code></span>
+            <span class="font-weight-bold">Latitud:</span>
+            <span><code id="zone-detail-latitude"></code></span>
           </li>
           <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Volumen de fletes (Mes):</span>
-            <span class="badge badge-primary">28 servicios</span>
+            <span class="font-weight-bold">Longitud:</span>
+            <span><code id="zone-detail-longitude"></code></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="font-weight-bold">Servicios creados este mes:</span>
+            <span id="zone-detail-services-month" class="badge badge-primary"></span>
           </li>
           <li class="list-group-item">
-            <strong>Detalle de cobertura:</strong>
-            <p class="text-muted mt-1 mb-0">Comprende desde el 1er Anillo hasta el 4to Anillo sobre los cuadrantes Norte y Nor-Oeste. Apto para camiones de hasta 10 Toneladas fuera de horario bancario restringido.</p>
+            <strong>Descripción:</strong>
+            <p id="zone-detail-description" class="text-muted mt-1 mb-0"></p>
           </li>
         </ul>
       </div>
@@ -339,32 +261,36 @@
     </div>
   </div>
 </div>
+
+<!-- Modal: Confirmar baja -->
+<div class="modal fade" id="modalDeleteZone" tabindex="-1" role="dialog" aria-labelledby="modalDeleteZoneLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title font-weight-bold" id="modalDeleteZoneLabel">Dar de baja zona</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <form id="delete-zone-form">
+        <div class="modal-body">
+          <div id="delete-zone-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="delete-zone-id">
+          <p>¿Confirmas dar de baja la zona <strong id="delete-zone-name"></strong>?</p>
+          <p class="small text-muted mb-0">SQL Server impedirá la baja si existen servicios abiertos asociados.</p>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">Confirmar baja</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- DataTables Scripts -->
 <script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTableZones').DataTable({
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ zonas",
-        "sZeroRecords":    "No se encontraron zonas",
-        "sEmptyTable":     "No hay zonas registradas",
-        "sInfo":           "Mostrando _START_ a _END_ de _TOTAL_ zonas",
-        "sInfoEmpty":      "Mostrando 0 a 0 de 0 zonas",
-        "sInfoFiltered":   "(filtrado de _MAX_ registros totales)",
-        "sSearch":         "Buscar zona:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/zones.js' %}"></script>
 {% endblock %}

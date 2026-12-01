@@ -388,6 +388,33 @@ class GraphDataApiTests(TestCase):
         get_map_data.assert_called_once_with()
 
 
+class RouteMapPageTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="route-map-page-test",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+    def test_route_map_page_exposes_graph_and_calculation_apis(self):
+        response = self.client.get("/dashboard/geography/route-map/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-graph-url="/api/graph/"')
+        self.assertContains(
+            response,
+            'data-calculate-url="/api/geography/routes/calculate/"',
+        )
+        self.assertContains(response, "/static/logistics/admin/js/route_map.js")
+        self.assertContains(response, 'max="30" step="0.001" value="1.5"')
+        self.assertNotContains(response, "const NODES = [")
+        self.assertNotContains(response, "const EDGES = [")
+        self.assertNotContains(response, "2 Bloqueos")
+
+
 class GraphDemoApiTests(TestCase):
     def post(self, kind, payload):
         return self.client.post(
@@ -732,6 +759,23 @@ class CargoServicesApiTests(TestCase):
         )
         self.client.force_login(user)
 
+    def test_service_status_catalog_template_exposes_real_api_urls(self):
+        response = self.client.get("/dashboard/catalogs/service-statuses/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/catalogs/service-statuses/",
+            "/api/catalogs/service-statuses/kpis/",
+            "/api/catalogs/service-statuses/flow/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(
+            response,
+            "logistics/admin/js/service_statuses.js",
+        )
+        self.assertNotContains(response, "Nuevo Estado")
+        self.assertNotContains(response, "EST-SOL")
+
     def test_cargo_services_template_exposes_api_urls_and_csrf_token(self):
         response = self.client.get("/dashboard/operations/cargo-services/")
 
@@ -1040,6 +1084,40 @@ class PaymentsApiTests(TestCase):
         )
         self.client.force_login(user)
 
+    def test_payment_method_catalog_template_exposes_real_api_urls(self):
+        response = self.client.get("/dashboard/catalogs/payment-methods/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/catalogs/payment-methods/",
+            "/api/catalogs/payment-methods/kpis/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(
+            response,
+            "logistics/admin/js/payment_methods.js",
+        )
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertNotContains(response, "QR Simple Interbancario")
+        self.assertNotContains(response, "Titular de la Cuenta")
+
+    def test_payments_template_exposes_api_urls_and_csrf_token(self):
+        response = self.client.get("/dashboard/operations/payments/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/operations/payments/",
+            "/api/operations/payments/kpis-by-method/",
+            "/api/operations/payments/revenue-variation/",
+            "/api/operations/payments/services-with-balance/",
+            "/api/operations/payments/methods/",
+            "/api/dashboard/pending-balances/",
+            "/api/operations/cargo-services/customers/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(response, "logistics/admin/js/payments.js")
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
     @patch(
         "logistics.views.payments_api_views."
         "payments_service.list_payment_methods"
@@ -1266,6 +1344,20 @@ class UserContactsApiTests(TestCase):
         )
         self.client.force_login(self.user)
 
+    def test_people_templates_expose_user_contacts_modal_and_urls(self):
+        for path in (
+            "/dashboard/people/customers/",
+            "/dashboard/people/drivers/",
+            "/dashboard/people/car-owners/",
+            "/dashboard/people/staff/",
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "/api/people/users/0/mobiles/")
+            self.assertContains(response, "/api/people/users/0/addresses/")
+            self.assertContains(response, "logistics/admin/js/user_contacts.js")
+            self.assertContains(response, 'id="modalUserContacts"')
+
     def test_non_staff_user_cannot_access_contacts(self):
         self.user.is_staff = False
         self.user.save(update_fields=["is_staff"])
@@ -1398,6 +1490,22 @@ class CustomersApiTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(user)
+
+    def test_customers_template_exposes_api_urls_and_scripts(self):
+        response = self.client.get("/dashboard/people/customers/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/people/customers/",
+            "/api/people/customers/kpis/",
+            "/api/people/customers/0/",
+            "/api/people/users/0/mobiles/",
+            "/api/people/users/0/addresses/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(response, "logistics/admin/js/user_contacts.js")
+        self.assertContains(response, "logistics/admin/js/customers.js")
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
 
     @patch(
         "logistics.views.customers_api_views.customers_service.create_customer"
@@ -1546,6 +1654,24 @@ class DriversApiTests(TestCase):
         )
         self.client.force_login(user)
 
+    def test_drivers_template_exposes_api_urls_and_scripts(self):
+        response = self.client.get("/dashboard/people/drivers/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/people/drivers/",
+            "/api/people/drivers/kpis/",
+            "/api/people/drivers/cars/unassigned/",
+            "/api/people/drivers/0/",
+            "/api/fleet/cars/__PLATE__/assign-driver/",
+            "/api/people/users/0/mobiles/",
+            "/api/people/users/0/addresses/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(response, "logistics/admin/js/user_contacts.js")
+        self.assertContains(response, "logistics/admin/js/drivers.js")
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
     @patch(
         "logistics.views.drivers_api_views.drivers_service.create_driver"
     )
@@ -1678,6 +1804,17 @@ class CarOwnersApiTests(TestCase):
         )
         self.client.force_login(user)
 
+    def test_owner_page_exposes_api_urls_and_client_script(self):
+        response = self.client.get("/dashboard/people/car-owners/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-list-url="/api/people/car-owners/"')
+        self.assertContains(response, 'data-kpis-url="/api/people/car-owners/kpis/"')
+        self.assertContains(
+            response,
+            "/static/logistics/admin/js/car_owners.js",
+        )
+
     @patch(
         "logistics.views.car_owners_api_views."
         "car_owners_service.delete_car_owner",
@@ -1781,6 +1918,17 @@ class StaffApiTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(user)
+
+    def test_staff_page_exposes_api_urls_and_client_script(self):
+        response = self.client.get("/dashboard/people/staff/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-list-url="/api/people/staff/"')
+        self.assertContains(response, 'data-nodes-url="/api/people/staff/nodes/"')
+        self.assertContains(
+            response,
+            "/static/logistics/admin/js/staff.js",
+        )
 
     @patch("logistics.views.staff_api_views.staff_service.create_staff")
     def test_staff_creation_sends_django_hash_not_plain_password(
@@ -1941,6 +2089,19 @@ class CarsApiTests(TestCase):
         )
         self.client.force_login(user)
 
+    def test_vehicles_page_exposes_api_urls_and_client_script(self):
+        response = self.client.get("/dashboard/fleet/vehicles/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-list-url="/api/fleet/cars/"')
+        self.assertContains(response, 'data-owner-options-url="/api/fleet/cars/owners/"')
+        self.assertContains(response, 'data-drivers-url="/api/people/drivers/"')
+        self.assertContains(
+            response,
+            'data-detail-url-template="/api/fleet/cars/__PLATE__/"',
+        )
+        self.assertContains(response, "/static/logistics/admin/js/vehicles.js")
+
     @patch("logistics.views.cars_api_views.cars_service.create_car")
     def test_car_creation_returns_plate(self, create_car):
         create_car.return_value = {"plate": "1234ABC"}
@@ -2071,6 +2232,23 @@ class ZonesApiTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(user)
+
+    def test_zones_page_exposes_api_urls_and_client_script(self):
+        response = self.client.get("/dashboard/geography/zones/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-list-url="/api/geography/zones/"')
+        self.assertContains(response, 'data-kpis-url="/api/geography/zones/kpis/"')
+        self.assertContains(
+            response,
+            'data-coverage-types-url="/api/geography/zones/coverage-types/"',
+        )
+        self.assertContains(
+            response,
+            'data-detail-url-template="/api/geography/zones/0/"',
+        )
+        self.assertContains(response, "/static/logistics/admin/js/zones.js")
+        self.assertNotContains(response, "28 fletes")
 
     @patch("logistics.views.zones_api_views.zones_service.create_zone")
     def test_zone_creation_returns_created_id(self, create_zone):
@@ -2214,6 +2392,23 @@ class NodesApiTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(user)
+
+    def test_cities_page_exposes_api_urls_and_client_script(self):
+        response = self.client.get("/dashboard/geography/cities/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-list-url="/api/geography/nodes/"')
+        self.assertContains(response, 'data-kpis-url="/api/geography/nodes/kpis/"')
+        self.assertContains(
+            response,
+            'data-detail-url-template="/api/geography/nodes/0/"',
+        )
+        self.assertContains(
+            response,
+            'data-toggle-listed-url-template="/api/geography/nodes/0/listed/"',
+        )
+        self.assertContains(response, "/static/logistics/admin/js/cities.js")
+        self.assertNotContains(response, "Sede Principal")
 
     @patch("logistics.views.nodes_api_views.nodes_service.create_node")
     def test_node_creation_returns_sql_generated_id(self, create_node):
@@ -2383,6 +2578,26 @@ class RoutesApiTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(user)
+
+    def test_routes_page_exposes_api_urls_and_client_script(self):
+        response = self.client.get("/dashboard/geography/routes/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-list-url="/api/geography/routes/"')
+        self.assertContains(response, 'data-kpis-url="/api/geography/routes/kpis/"')
+        self.assertContains(response, 'data-alerts-url="/api/geography/routes/alerts/"')
+        self.assertContains(response, 'data-node-list-url="/api/geography/nodes/"')
+        self.assertContains(
+            response,
+            'data-detail-url-template="/api/geography/routes/0/0/"',
+        )
+        self.assertContains(
+            response,
+            'data-lock-url-template="/api/geography/routes/0/0/locked/"',
+        )
+        self.assertContains(response, "/static/logistics/admin/js/routes.js")
+        self.assertNotContains(response, "14.38 km")
+        self.assertNotContains(response, "Datos sincronizados con Google Maps")
 
     @patch(
         "logistics.views.routes_api_views.routes_service."
@@ -2634,6 +2849,21 @@ class AuditLogApiTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(user)
+
+    def test_audit_log_template_exposes_real_api_urls(self):
+        response = self.client.get("/dashboard/system/audit-log/")
+
+        self.assertEqual(response.status_code, 200)
+        for endpoint in (
+            "/api/system/audit-log/",
+            "/api/system/audit-log/kpis/",
+            "/api/system/audit-log/users/",
+            "/api/system/audit-log/export/",
+        ):
+            self.assertContains(response, endpoint)
+        self.assertContains(response, "logistics/admin/js/audit_log.js")
+        self.assertNotContains(response, "1,248")
+        self.assertNotContains(response, "18/11/2026")
 
     @patch("logistics.views.audit_log_api_views.audit_log_service.list_audit_events")
     def test_list_endpoint_parses_filters_and_returns_pagination(

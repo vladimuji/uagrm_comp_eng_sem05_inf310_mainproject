@@ -1,0 +1,81 @@
+<div
+  id="user-contacts-api-urls"
+  class="d-none"
+  data-mobiles-url-template="{% url 'user-mobiles-api' 0 %}"
+  data-addresses-url-template="{% url 'user-addresses-api' 0 %}">
+</div>
+
+<!-- Modal: Teléfonos y Direcciones Multivalor -->
+<div class="modal fade" id="modalUserContacts" tabindex="-1" role="dialog" aria-labelledby="modalUserContactsLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="modalUserContactsLabel">
+          <i class="fas fa-address-book mr-2"></i><span id="user-contacts-title">Contactos del Usuario</span>
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="user-contacts-error" class="alert alert-danger d-none" role="alert"></div>
+        <div id="user-contacts-feedback" class="alert alert-success d-none" role="status" aria-live="polite"></div>
+
+        <div class="row">
+          <!-- Teléfonos -->
+          <div class="col-md-6 mb-3 mb-md-0">
+            <h6 class="font-weight-bold text-primary mb-2">
+              <i class="fas fa-phone-alt mr-1"></i> Teléfonos
+            </h6>
+            <ul id="user-mobiles-list" class="list-group list-group-flush border rounded mb-3 small">
+              <li class="list-group-item text-muted">Cargando teléfonos...</li>
+            </ul>
+            <form id="user-mobile-add-form" class="border rounded p-2 bg-light">
+              <div class="form-group mb-2">
+                <label for="user-mobile-input" class="small font-weight-bold mb-1">Agregar teléfono</label>
+                <input type="text" id="user-mobile-input" class="form-control form-control-sm" maxlength="20" placeholder="Ej. 77012345" required>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="user-mobile-primary">
+                  <label class="form-check-label small" for="user-mobile-primary">Principal</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">
+                  <i class="fas fa-plus mr-1"></i>Agregar
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Direcciones -->
+          <div class="col-md-6">
+            <h6 class="font-weight-bold text-info mb-2">
+              <i class="fas fa-map-marker-alt mr-1"></i> Direcciones
+            </h6>
+            <ul id="user-addresses-list" class="list-group list-group-flush border rounded mb-3 small">
+              <li class="list-group-item text-muted">Cargando direcciones...</li>
+            </ul>
+            <form id="user-address-add-form" class="border rounded p-2 bg-light">
+              <div class="form-group mb-2">
+                <label for="user-address-input" class="small font-weight-bold mb-1">Agregar dirección</label>
+                <input type="text" id="user-address-input" class="form-control form-control-sm" maxlength="200" placeholder="Ej. Av. San Martín #450" required>
+              </div>
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="user-address-primary">
+                  <label class="form-check-label small" for="user-address-primary">Principal</label>
+                </div>
+                <button type="submit" class="btn btn-info btn-sm">
+                  <i class="fas fa-plus mr-1"></i>Agregar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>

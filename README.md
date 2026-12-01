@@ -36,14 +36,14 @@ This project provides clean, educational implementations of common data structur
     │   └── wsgi.py                 # WSGI entry point for deployment servers
     ├── datastructures/             # Data structure implementations
     │   ├── bin_tree/               # Binary tree implementations
+    │   │   ├── data/               # Binary tree test data
     │   │   ├── avl_tree.py         # Self-balancing AVL tree
     │   │   ├── binary_tree.py      # BinaryNode and BinaryTree classes
+    │   │   ├── bmway_tree.py       # B-way tree implementation
     │   │   ├── bplus_tree.py       # B+ tree implementation
     │   │   ├── expression_tree.py  # Tree for evaluating expressions
-    │   │   ├── search_binary_tree.py # Binary search tree implementation
-    │   │   ├── bmway_tree.py       # B-way tree implementation
     │   │   ├── mway_search_tree.py # M-way search tree implementation
-    │   │   └── data/               # Binary tree test data
+    │   │   └── search_binary_tree.py # Binary search tree implementation
     │   ├── data/                   # Common data structures for graphs and logistics
     │   │   ├── __init__.py
     │   │   ├── city_node.py        # City node representation
@@ -53,17 +53,18 @@ This project provides clean, educational implementations of common data structur
     │   │   ├── minimax_agent.py    # Minimax-based game AI
     │   │   └── ml_agent.py         # Machine learning game agent
     │   ├── graph/                  # Graph data structure and datasets
-    │   │   ├── graph.py            # Undirected graph implementation
+    │   │   ├── data/               # Graph test data
+    │   │   │   ├── adjacent_with_weight.py # Weighted adjacency data
+    │   │   │   ├── edge.py          # Edge representation data
+    │   │   │   └── union_find.py    # Union-find helper data
     │   │   ├── digraph.py          # Directed graph implementation
-    │   │   ├── wgraph.py           # Weighted graph implementation
+    │   │   ├── graph.py            # Undirected graph implementation
+    │   │   ├── graph_adj_matrix.py
     │   │   ├── graph_algorithms.py # Graph algorithms (DFS, BFS, etc.)
-    │   │   └── data/               # Graph test data
-    │   │       ├── adjacent_with_weight.py # Weighted adjacency data
-    │   │       ├── edge.py          # Edge representation data
-    │   │       └── union_find.py    # Union-find helper data
+    │   │   └── wgraph.py           # Weighted graph implementation
     │   └── heap/                   # Heap data structure
-    │       ├── i_heap.py           # Heap interface
     │       ├── abstract_heap.py    # Abstract heap base class
+    │       ├── i_heap.py           # Heap interface
     │       ├── max_heap.py         # Max heap implementation
     │       └── min_heap.py         # Min heap implementation
     ├── exercices/                  # Course exercises and practice projects
@@ -72,81 +73,164 @@ This project provides clean, educational implementations of common data structur
     │   └── tic_tac_toe_strategy.py # Tic-Tac-Toe strategy using a binary tree
     ├── logistics/                  # Django application for the web interface
     │   ├── data/                   # Database files and test data
+    │   │   ├── db/                 # Database scripts and SQL logic
+    │   │   │   ├── functions/            # SQL functions for validation logic
+    │   │   │   │   ├── dashboard/
+    │   │   │   │   │   └── dash_functions.sql
+    │   │   │   │   └── tictactoe/         # Tic-Tac-Toe SQL helper functions
+    │   │   │   │       └── fn_get_winner.sql # Determines winner of a game
+    │   │   │   ├── procedures/           # Stored procedures for the application
+    │   │   │   │   ├── dashboard/
+    │   │   │   │   │   └── dash_procedures.sql
+    │   │   │   │   └── tictactoe/         # Tic-Tac-Toe procedures
+    │   │   │   │       ├── sp_create_game.sql
+    │   │   │   │       ├── sp_get_game.sql
+    │   │   │       │       └── sp_make_move.sql
+    │   │   │   ├── triggers/              # Database triggers for auditing and cleanup
+    │   │   │   │   ├── dashboard/
+    │   │   │   │   │   └── dash_triggers.sql
+    │   │   │   │   └── tictactoe/         # Tic-Tac-Toe triggers
+    │   │   │   │       └── trg_audit_game_moves.sql
+    │   │   │   ├── backend-sql.md
+    │   │   │   ├── DB.md
+    │   │   │   ├── db_ddl.sql
+    │   │   │   ├── db_dml.sql
+    │   │   │   ├── demo_data.sql
+    │   │   │   ├── django_auth.sql
+    │   │   │   ├── logistics_mssql.sql   # MSSQL schema and data scripts
+    │   │   │   ├── logistics_mssql_updated.sql
+    │   │   │   ├── logistics_mysql.sql   # MySQL schema and data scripts
+    │   │   │   ├── tictactoe_game.sql
+    │   │   │   └── TMP.sql
     │   │   ├── edges.json          # Graph edge dataset
     │   │   ├── edges_copy.json     # Copy of graph edge dataset
     │   │   ├── nodes.json          # Graph node dataset
-    │   │   ├── nodes_copy.json     # Copy of graph node dataset
-    │   │   └── db/                 # Database scripts and SQL logic
-    │   │       ├── logistics_mysql.sql   # MySQL schema and data scripts
-    │   │       ├── logistics_mssql.sql   # MSSQL schema and data scripts
-    │   │       ├── functions/            # SQL functions for validation logic
-    │   │       │   ├── fn_node_exists.sql # Checks whether a node exists
-    │   │       │   └── tictactoe/         # Tic-Tac-Toe SQL helper functions
-    │   │       │       └── fn_get_winner.sql # Determines winner of a game
-    │   │       ├── procedures/           # Stored procedures for the application
-    │   │       │   ├── sp_delete_node.sql # Removes a node and related edges
-    │   │       │   ├── sp_get_all_nodes.sql # Retrieves the full node set
-    │   │       │   ├── sp_insert_node.sql # Inserts a new node into the graph
-    │   │       │   ├── sp_reset_nodes_edges.sql # Resets graph node and edge data
-    │   │       │   └── tictactoe/         # Tic-Tac-Toe procedures
-    │   │       │       ├── sp_create_games.sql # Creates a new game record
-    │   │       │       ├── sp_get_games.sql    # Fetches game information
-    │   │       │       └── sp_make_mode.sql    # Updates a move in the game
-    │   │       └── triggers/              # Database triggers for auditing and cleanup
-    │   │           ├── trg_audit_nodes.sql # Logs node changes
-    │   │           └── tictactoe/         # Tic-Tac-Toe triggers
-    │   │               └── trg_audit_game_move.sql # Tracks game move changes
+    │   │   └── nodes_copy.json     # Copy of graph node dataset
     │   ├── migrations/             # Database migration files
+    │   │   ├── 0001_initial.py
     │   │   └── __init__.py
     │   ├── models/                 # Django ORM models
     │   │   ├── __init__.py
     │   │   ├── node.py             # Node model
-    │   │   └── route.py            # Route model
+    │   │   ├── route.py            # Route model
+    │   │   └── user.py
     │   ├── services/               # Business logic services
+    │   │   ├── audit_log_service.py
+    │   │   ├── car_owners_service.py
+    │   │   ├── cargo_services_service.py
+    │   │   ├── cars_service.py
+    │   │   ├── customers_service.py
     │   │   ├── dashboard_service.py # Admin dashboard data and metrics
+    │   │   ├── drivers_service.py
     │   │   ├── game_service.py    # Game logic service
     │   │   ├── graph_service.py   # Graph service methods
     │   │   ├── heap_service.py    # Heap service methods
+    │   │   ├── nodes_service.py
+    │   │   ├── payments_service.py
+    │   │   ├── routes_service.py
     │   │   ├── sql_game_service.py # SQL game service logic
     │   │   ├── sql_node_service.py # SQL node service logic
-    │   │   └── tree_service.py    # Tree service methods
+    │   │   ├── sql_result_service.py
+    │   │   ├── staff_service.py
+    │   │   ├── tree_service.py    # Tree service methods
+    │   │   ├── user_contacts_service.py
+    │   │   └── zones_service.py
     │   ├── static/                # Static files (CSS, JS, images)
     │   │   └── logistics/
     │   │       ├── admin/         # Admin dashboard styles, scripts, and vendor assets
+    │   │       │   ├── css/
+    │   │       │   │   ├── sb-admin-2.css
+    │   │       │   │   └── sb-admin-2.min.css
+    │   │       │   ├── img/
+    │   │       │   │   ├── undraw_posting_photo.svg
+    │   │       │   │   ├── undraw_profile.svg
+    │   │       │   │   ├── undraw_profile_1.svg
+    │   │       │   │   ├── undraw_profile_2.svg
+    │   │       │   │   ├── undraw_profile_3.svg
+    │   │       │   │   └── undraw_rocket.svg
+    │   │       │   ├── js/
+    │   │       │   │   ├── demo/
+    │   │       │   │   │   ├── chart-area-demo.js
+    │   │       │   │   │   ├── chart-bar-demo.js
+    │   │       │   │   │   ├── chart-pie-demo.js
+    │   │       │   │   │   └── datatables-demo.js
+    │   │       │   │   ├── cargo_services.js
+    │   │       │   │   ├── dashboard.js
+    │   │       │   │   ├── sb-admin-2.js
+    │   │       │   │   └── sb-admin-2.min.js
+    │   │       │   └── vendor/
     │   │       ├── css/
     │   │       │   └── styles.css  # Application styles
-    │   │       ├── js/
-    │   │       │   └── menu.js     # Navigation menu script
-    │   │       └── images/
+    │   │       ├── images/
+    │   │       └── js/
+    │   │           └── menu.js     # Navigation menu script
     │   ├── templates/             # Django templates for views
     │   │   └── logistics/
     │   │       ├── admin/         # Admin dashboard templates
+    │   │       │   ├── catalogs/
+    │   │       │   │   ├── payment_methods.html
+    │   │       │   │   └── service_statuses.html
+    │   │       │   ├── fleet/
+    │   │       │   │   └── vehicles.html
+    │   │       │   ├── geography/
+    │   │       │   │   ├── cities.html
+    │   │       │   │   ├── route_map.html
+    │   │       │   │   ├── routes.html
+    │   │       │   │   └── zones.html
+    │   │       │   ├── operations/
+    │   │       │   │   ├── cargo_services.html
+    │   │       │   │   └── payments.html
+    │   │       │   ├── people/
+    │   │       │   │   ├── car_owners.html
+    │   │       │   │   ├── customers.html
+    │   │       │   │   ├── drivers.html
+    │   │       │   │   └── staff.html
+    │   │       │   ├── system/
+    │   │       │   │   └── audit_log.html
     │   │       │   ├── base_admin.html # Base template for the admin dashboard
     │   │       │   ├── dashboard.html # Admin dashboard page
     │   │       │   └── login.html # Admin login page
+    │   │       ├── partials/
+    │   │       │   └── menu.html   # Navigation menu partial
     │   │       ├── base.html       # Base template
-    │   │       ├── index.html      # Main project home page
     │   │       ├── graph_view.html # Graph visualization template
-    │   │       ├── tree_view.html  # Tree visualization template
     │   │       ├── heap_view.html  # Heap visualization template
+    │   │       ├── index.html      # Main project home page
     │   │       ├── map_view.html   # Map visualization template
     │   │       ├── tictactoe_view.html # Tic-Tac-Toe board template
-    │   │       └── partials/
-    │   │           └── menu.html   # Navigation menu partial
+    │   │       └── tree_view.html  # Tree visualization template
     │   ├── views/                 # Views (controllers)
     │   │   ├── __init__.py
-    │   │   ├── views.py           # Views that render the web pages
-    │   │   ├── system_views.py    # System-level web views
+    │   │   ├── api_views.py       # API views
+    │   │   ├── audit_log_api_views.py
+    │   │   ├── car_owners_api_views.py
+    │   │   ├── cargo_services_api_views.py
+    │   │   ├── cars_api_views.py
+    │   │   ├── customers_api_views.py
+    │   │   ├── dashboard_api_views.py
     │   │   ├── dashboard_views.py # Admin dashboard views
-    │   │   └── api_views.py       # API views
+    │   │   ├── drivers_api_views.py
+    │   │   ├── nodes_api_views.py
+    │   │   ├── payments_api_views.py
+    │   │   ├── routes_api_views.py
+    │   │   ├── staff_api_views.py
+    │   │   ├── system_views.py    # System-level web views
+    │   │   ├── user_contacts_api_views.py
+    │   │   ├── views.py           # Views that render the web pages
+    │   │   └── zones_api_views.py
     │   ├── __init__.py
     │   ├── admin.py               # Django administration configuration
     │   ├── apps.py                # Application configuration
+    │   ├── middleware.py
+    │   ├── test_audit_context.py
     │   └── tests.py               # Application tests
+    ├── .env
     ├── .env_sample               # Environment sample configuration
+    ├── .gitignore
+    ├── db.sqlite3
+    ├── License.md                # Project license
     ├── main.py                   # Main Python entry point
     ├── manage.py                 # Django command-line utility
-    ├── License.md                # Project license
     ├── README.md                 # Project documentation
     └── requirements.txt          # Python project dependencies
 ```

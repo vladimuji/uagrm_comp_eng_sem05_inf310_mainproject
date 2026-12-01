@@ -3,11 +3,19 @@
 
 {% block title %}Conductores{% endblock %}
 
-{% block extra_head %}
-<link href="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.css' %}" rel="stylesheet">
-{% endblock %}
-
 {% block content %}
+<div
+  id="driver-api-urls"
+  class="d-none"
+  data-list-url="{% url 'drivers-api' %}"
+  data-create-url="{% url 'drivers-api' %}"
+  data-kpis-url="{% url 'driver-kpis-api' %}"
+  data-unassigned-cars-url="{% url 'driver-unassigned-cars-api' %}"
+  data-detail-url-template="{% url 'driver-detail-api' 0 %}"
+  data-assign-car-url-template="{% url 'car-assign-driver-api' '__PLATE__' %}">
+</div>
+<div id="driver-feedback" class="alert d-none" role="status" aria-live="polite"></div>
+
 <!-- Page Heading -->
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
   <div>
@@ -34,8 +42,8 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Conductores Registrados</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">18 Choferes</div>
-            <span class="text-xs text-success font-weight-bold"><i class="fas fa-check"></i> Plantilla completa</span>
+            <div id="driver-kpi-total" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
+            <span class="text-xs text-muted">Conductores activos</span>
           </div>
           <div class="col-auto">
             <i class="fas fa-user-check fa-2x text-gray-300"></i>
@@ -52,7 +60,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Con Camión Asignado (1:1)</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">15 Activos</div>
+            <div id="driver-kpi-with-car" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-muted">Habilitados para servicios</span>
           </div>
           <div class="col-auto">
@@ -70,7 +78,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-info text-uppercase mb-1">En Ruta (Flete en curso)</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">8 Choferes</div>
+            <div id="driver-kpi-in-transit" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-info font-weight-bold">Viajes urbanos e interdep.</span>
           </div>
           <div class="col-auto">
@@ -88,7 +96,7 @@
         <div class="row no-gutters align-items-center">
           <div class="col mr-2">
             <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Sin Camión / Reserva</div>
-            <div class="h5 mb-0 font-weight-bold text-gray-800">3 Choferes</div>
+            <div id="driver-kpi-reserve" class="h5 mb-0 font-weight-bold text-gray-800">Cargando...</div>
             <span class="text-xs text-warning">Disponibles para reemplazo</span>
           </div>
           <div class="col-auto">
@@ -101,7 +109,7 @@
 
 </div>
 
-<!-- DataTables Card -->
+<!-- Drivers Table Card -->
 <div class="card shadow mb-4">
   <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
     <h6 class="m-0 font-weight-bold text-primary">
@@ -112,13 +120,31 @@
         <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
       </a>
       <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in" aria-labelledby="dropdownDriversMenu">
-        <div class="dropdown-header">Exportar datos:</div>
-        <a class="dropdown-item" href="#"><i class="fas fa-file-excel fa-sm mr-2 text-success"></i>Exportar Excel</a>
-        <a class="dropdown-item" href="#"><i class="fas fa-print fa-sm mr-2 text-primary"></i>Imprimir Nómina</a>
+        <div class="dropdown-header">Opciones:</div>
+        <span class="dropdown-item text-muted" title="La exportación aún no cuenta con un endpoint">
+          <i class="fas fa-file-excel fa-sm mr-2 text-muted"></i>Exportar Excel (no disponible)
+        </span>
+        <a class="dropdown-item" href="#" id="print-drivers-list">
+          <i class="fas fa-print fa-sm mr-2 text-primary"></i>Imprimir Nómina
+        </a>
       </div>
     </div>
   </div>
   <div class="card-body">
+    <div class="form-row align-items-center mb-3">
+      <div class="col-md-5">
+        <div class="input-group input-group-sm">
+          <div class="input-group-prepend">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+          </div>
+          <input type="search" id="driver-search" class="form-control" placeholder="Buscar por nombre, C.I., licencia, placa o teléfono...">
+        </div>
+      </div>
+      <div class="col-md-7 text-md-right mt-2 mt-md-0">
+        <span id="drivers-count-info" class="small text-muted" aria-live="polite">Cargando...</span>
+      </div>
+    </div>
+
     <div class="table-responsive">
       <table class="table table-bordered table-hover" id="dataTableDrivers" width="100%" cellspacing="0">
         <thead class="thead-light">
@@ -126,169 +152,15 @@
             <th>ID</th>
             <th>C.I.</th>
             <th>Nombre Completo</th>
-            <th>Licencia / Cat.</th>
+            <th>Licencia</th>
             <th>Teléfonos</th>
             <th>Vehículo Asignado (1:1)</th>
             <th>Estado Operativo</th>
             <th class="text-center">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td class="font-weight-bold">#D-201</td>
-            <td>4781290 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Carlos Mamani Condori</div>
-              <small class="text-muted">carlos.mamani@transfreddy.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-primary px-2 py-1">Cat. C Profesional</span>
-              <small class="d-block text-muted">Lic. 4781290</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>71098451</span>
-            </td>
-            <td>
-              <strong class="text-dark">2345-TXZ</strong>
-              <small class="text-muted d-block">Volvo F12 (8 Ton)</small>
-            </td>
-            <td><span class="badge badge-primary px-2 py-1"><i class="fas fa-shipping-fast mr-1"></i>En Ruta</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Ficha" data-toggle="modal" data-target="#modalDriverDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Dar de baja">
-                <i class="fas fa-user-slash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#D-202</td>
-            <td>3891045 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Jorge Mendoza Hurtado</div>
-              <small class="text-muted">jorge.mendoza@transfreddy.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-primary px-2 py-1">Cat. C Profesional</span>
-              <small class="d-block text-muted">Lic. 3891045</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 mb-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>76512390</span>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-phone-alt text-muted mr-1"></i>3-3445566</span>
-            </td>
-            <td>
-              <strong class="text-dark">1890-BBD</strong>
-              <small class="text-muted d-block">Mercedes Benz 1620 (10 Ton)</small>
-            </td>
-            <td><span class="badge badge-primary px-2 py-1"><i class="fas fa-shipping-fast mr-1"></i>En Ruta</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Ficha" data-toggle="modal" data-target="#modalDriverDetail">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Dar de baja">
-                <i class="fas fa-user-slash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#D-203</td>
-            <td>5123490 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Hugo Banegas Justiniano</div>
-              <small class="text-muted">hugo.banegas@transfreddy.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-primary px-2 py-1">Cat. C Profesional</span>
-              <small class="d-block text-muted">Lic. 5123490</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>78034512</span>
-            </td>
-            <td>
-              <strong class="text-dark">3112-PLK</strong>
-              <small class="text-muted d-block">Isuzu Forward (6 Ton)</small>
-            </td>
-            <td><span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Disponible</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Ficha">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Dar de baja">
-                <i class="fas fa-user-slash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#D-204</td>
-            <td>6781204 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Álvaro Rojas Villagómez</div>
-              <small class="text-muted">alvaro.rojas@transfreddy.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-info px-2 py-1">Cat. B Particular/Carga</span>
-              <small class="d-block text-muted">Lic. 6781204</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>69123450</span>
-            </td>
-            <td>
-              <strong class="text-dark">4055-MNO</strong>
-              <small class="text-muted d-block">Nissan Cóndor (4.5 Ton)</small>
-            </td>
-            <td><span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Disponible</span></td>
-            <td class="text-center">
-              <button class="btn btn-info btn-circle btn-sm mr-1" title="Ver Ficha">
-                <i class="fas fa-eye"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Dar de baja">
-                <i class="fas fa-user-slash"></i>
-              </button>
-            </td>
-          </tr>
-          <tr>
-            <td class="font-weight-bold">#D-205</td>
-            <td>7129034 SC</td>
-            <td>
-              <div class="font-weight-bold text-gray-800">Nelson Vaca Diez</div>
-              <small class="text-muted">nelson.vaca@transfreddy.bo</small>
-            </td>
-            <td>
-              <span class="badge badge-primary px-2 py-1">Cat. C Profesional</span>
-              <small class="d-block text-muted">Lic. 7129034</small>
-            </td>
-            <td>
-              <span class="badge badge-light border text-dark p-1 d-inline-block"><i class="fas fa-mobile-alt text-primary mr-1"></i>75011928</span>
-            </td>
-            <td>
-              <span class="badge badge-warning text-dark"><i class="fas fa-exclamation-triangle mr-1"></i>Sin vehículo asignado</span>
-            </td>
-            <td><span class="badge badge-secondary px-2 py-1">En Reserva</span></td>
-            <td class="text-center">
-              <button class="btn btn-primary btn-circle btn-sm mr-1" title="Asignar Camión">
-                <i class="fas fa-truck-pickup"></i>
-              </button>
-              <button class="btn btn-warning btn-circle btn-sm mr-1" title="Editar">
-                <i class="fas fa-pen"></i>
-              </button>
-              <button class="btn btn-danger btn-circle btn-sm" title="Dar de baja">
-                <i class="fas fa-user-slash"></i>
-              </button>
-            </td>
-          </tr>
+        <tbody id="drivers-rows">
+          <tr><td colspan="8" class="text-center text-muted py-4">Cargando conductores...</td></tr>
         </tbody>
       </table>
     </div>
@@ -305,51 +177,55 @@
           <span aria-hidden="true">&times;</span>
         </button>
       </div>
-      <form>
+      <form id="new-driver-form">
         <div class="modal-body">
+          <div id="new-driver-error" class="alert alert-danger d-none" role="alert"></div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Nombre Completo <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Carlos Mamani Condori" required>
+              <label for="new-driver-first-name" class="font-weight-bold small text-gray-700">Nombres <span class="text-danger">*</span></label>
+              <input type="text" id="new-driver-first-name" name="first_name" maxlength="150" class="form-control" placeholder="Ej. Carlos" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Carnet de Identidad (C.I.) <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 4781290 SC" required>
+              <label for="new-driver-last-name" class="font-weight-bold small text-gray-700">Apellidos</label>
+              <input type="text" id="new-driver-last-name" name="last_name" maxlength="150" class="form-control" placeholder="Ej. Mamani Condori">
             </div>
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Licencia de Conducir (Categoría / Nro.) <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. Cat. C Profesional - Lic. 4781290" required>
+              <label for="new-driver-ci" class="font-weight-bold small text-gray-700">Carnet de Identidad (C.I.) <span class="text-danger">*</span></label>
+              <input type="text" id="new-driver-ci" name="ci" maxlength="20" class="form-control" placeholder="Ej. 4781290 SC" required>
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Correo Electrónico</label>
-              <input type="email" class="form-control" placeholder="conductor@transfreddy.bo">
+              <label for="new-driver-license" class="font-weight-bold small text-gray-700">Licencia de Conducir (Categoría / Nro.) <span class="text-danger">*</span></label>
+              <input type="text" id="new-driver-license" name="license" maxlength="50" class="form-control" placeholder="Ej. Cat. C Profesional - Lic. 4781290" required>
             </div>
           </div>
           <div class="row">
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Celular de Contacto <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" placeholder="Ej. 71098451" required>
+              <label for="new-driver-email" class="font-weight-bold small text-gray-700">Correo Electrónico</label>
+              <input type="email" id="new-driver-email" name="email" maxlength="254" class="form-control" placeholder="conductor@transfreddy.bo">
             </div>
             <div class="col-md-6 form-group">
-              <label class="font-weight-bold small text-gray-700">Asignar Camión (Regla 1:1)</label>
-              <select class="form-control">
+              <label for="new-driver-mobile" class="font-weight-bold small text-gray-700">Celular de Contacto <span class="text-danger">*</span></label>
+              <input type="text" id="new-driver-mobile" name="primary_mobile" maxlength="20" class="form-control" placeholder="Ej. 71098451" required>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-6 form-group">
+              <label for="new-driver-car" class="font-weight-bold small text-gray-700">Asignar Camión (Regla 1:1)</label>
+              <select id="new-driver-car" name="car_plate" class="form-control">
                 <option value="">-- Dejar sin asignar temporalmente --</option>
-                <option value="1">Volvo F12 (Placa: 2345-TXZ)</option>
-                <option value="2">Mercedes Benz 1620 (Placa: 1890-BBD)</option>
-                <option value="3">Isuzu Forward (Placa: 3112-PLK)</option>
               </select>
             </div>
-          </div>
-          <div class="form-group">
-            <label class="font-weight-bold small text-gray-700">Dirección de Residencia <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" placeholder="Ej. Barrio Los Lotes, Calle 5 #14" required>
+            <div class="col-md-6 form-group">
+              <label for="new-driver-address" class="font-weight-bold small text-gray-700">Dirección de Residencia <span class="text-danger">*</span></label>
+              <input type="text" id="new-driver-address" name="address" maxlength="200" class="form-control" placeholder="Ej. Barrio Los Lotes, Calle 5 #14" required>
+            </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn btn-primary" data-dismiss="modal">
+          <button type="submit" class="btn btn-primary">
             <i class="fas fa-save mr-1"></i> Registrar Conductor
           </button>
         </div>
@@ -369,68 +245,157 @@
         </button>
       </div>
       <div class="modal-body">
-        <div class="text-center mb-3">
-          <div class="icon-circle bg-primary text-white mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; border-radius: 100%;">
-            <i class="fas fa-user-tie fa-2x"></i>
+        <div id="driver-detail-error" class="alert alert-danger d-none" role="alert"></div>
+        <div id="driver-detail-loading" class="text-muted">Cargando ficha del conductor...</div>
+        <div id="driver-detail-content" class="d-none">
+          <div class="text-center mb-3">
+            <div class="icon-circle bg-primary text-white mx-auto mb-2 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; border-radius: 100%;">
+              <i class="fas fa-user-tie fa-2x"></i>
+            </div>
+            <h5 id="detail-driver-name" class="font-weight-bold text-gray-800 mb-1"></h5>
+            <span id="detail-driver-license" class="badge badge-primary"></span>
           </div>
-          <h5 class="font-weight-bold text-gray-800 mb-0">Carlos Mamani Condori</h5>
-          <span class="badge badge-primary">Cat. C Profesional - Lic. 4781290</span>
+          <ul class="list-group list-group-flush small">
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Carnet de Identidad:</span>
+              <span id="detail-driver-ci"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Correo:</span>
+              <span id="detail-driver-email"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Teléfonos:</span>
+              <span id="detail-driver-mobiles" class="text-right"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Direcciones:</span>
+              <span id="detail-driver-addresses" class="text-right"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Vehículo Vinculado (1:1):</span>
+              <span id="detail-driver-vehicle" class="font-weight-bold text-primary text-right"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Propietario del camión:</span>
+              <span id="detail-driver-owner" class="text-right"></span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+              <span class="font-weight-bold">Servicios completados:</span>
+              <span id="detail-driver-completed" class="badge badge-success font-weight-bold"></span>
+            </li>
+          </ul>
         </div>
-        <ul class="list-group list-group-flush small">
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Carnet de Identidad:</span>
-            <span>4781290 SC</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Teléfono Celular:</span>
-            <span>71098451</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Vehículo Vinculado (1:1):</span>
-            <span class="font-weight-bold text-primary">Volvo F12 (2345-TXZ)</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Propietario del camión:</span>
-            <span>Don Freddy Rojas (Dueño de Flota)</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between">
-            <span class="font-weight-bold">Servicios completados:</span>
-            <span class="badge badge-success font-weight-bold">48 viajes con éxito</span>
-          </li>
-        </ul>
       </div>
-      <div class="modal-footer bg-light">
+      <div class="modal-footer bg-light justify-content-between">
+        <button type="button" id="detail-driver-contacts-btn" class="btn btn-outline-primary btn-sm">
+          <i class="fas fa-address-book mr-1"></i> Gestionar Teléfonos y Direcciones
+        </button>
         <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Cerrar</button>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Modal: Editar Conductor -->
+<div class="modal fade" id="modalEditDriver" tabindex="-1" role="dialog" aria-labelledby="modalEditDriverLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-warning">
+        <h5 class="modal-title" id="modalEditDriverLabel"><i class="fas fa-user-edit mr-2"></i>Editar Conductor</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="edit-driver-form">
+        <div class="modal-body">
+          <div id="edit-driver-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="edit-driver-id">
+          <div class="form-group">
+            <label for="edit-driver-first-name" class="font-weight-bold small">Nombres <span class="text-danger">*</span></label>
+            <input type="text" id="edit-driver-first-name" class="form-control" maxlength="150" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-driver-last-name" class="font-weight-bold small">Apellidos</label>
+            <input type="text" id="edit-driver-last-name" class="form-control" maxlength="150">
+          </div>
+          <div class="form-group">
+            <label for="edit-driver-ci" class="font-weight-bold small">C.I. <span class="text-danger">*</span></label>
+            <input type="text" id="edit-driver-ci" class="form-control" maxlength="20" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-driver-license" class="font-weight-bold small">Licencia <span class="text-danger">*</span></label>
+            <input type="text" id="edit-driver-license" class="form-control" maxlength="50" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-driver-email" class="font-weight-bold small">Correo Electrónico</label>
+            <input type="email" id="edit-driver-email" class="form-control" maxlength="254">
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-warning">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Asignar Camión a Conductor -->
+<div class="modal fade" id="modalAssignDriverCar" tabindex="-1" role="dialog" aria-labelledby="modalAssignDriverCarLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="modalAssignDriverCarLabel"><i class="fas fa-truck-pickup mr-2"></i>Asignar Camión (1:1)</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="assign-driver-car-form">
+        <div class="modal-body">
+          <div id="assign-driver-car-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="assign-car-driver-id">
+          <p class="small text-muted mb-2">Conductor: <strong id="assign-car-driver-name"></strong></p>
+          <div class="form-group mb-0">
+            <label for="assign-car-plate-select" class="font-weight-bold small">Camión disponible <span class="text-danger">*</span></label>
+            <select id="assign-car-plate-select" class="form-control" required>
+              <option value="">Cargando camiones disponibles...</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Asignar camión</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Dar de Baja Conductor -->
+<div class="modal fade" id="modalDeleteDriver" tabindex="-1" role="dialog" aria-labelledby="modalDeleteDriverLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="modalDeleteDriverLabel"><i class="fas fa-user-slash mr-2"></i>Dar de Baja Conductor</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <form id="delete-driver-form">
+        <div class="modal-body">
+          <div id="delete-driver-error" class="alert alert-danger d-none" role="alert"></div>
+          <input type="hidden" id="delete-driver-id">
+          <p class="mb-0">¿Seguro que deseas dar de baja al conductor <strong id="delete-driver-name"></strong>?</p>
+          <small class="text-muted">SQL Server impedirá la baja si tiene servicios asignados o en tránsito.</small>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">Confirmar baja</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% include "logistics/admin/people/_user_contacts_modal.html" %}
 {% endblock %}
 
 {% block extra_scripts %}
-<!-- DataTables Scripts -->
-<script src="{% static 'logistics/admin/vendor/datatables/jquery.dataTables.min.js' %}"></script>
-<script src="{% static 'logistics/admin/vendor/datatables/dataTables.bootstrap4.min.js' %}"></script>
-<script>
-  $(document).ready(function() {
-    $('#dataTableDrivers').DataTable({
-      language: {
-        "sProcessing":     "Procesando...",
-        "sLengthMenu":     "Mostrar _MENU_ choferes",
-        "sZeroRecords":    "No se encontraron conductores",
-        "sEmptyTable":     "No hay conductores registrados",
-        "sInfo":           "Mostrando _START_ a _END_ de _TOTAL_ conductores",
-        "sInfoEmpty":      "Mostrando 0 a 0 de 0 conductores",
-        "sInfoFiltered":   "(filtrado de _MAX_ registros totales)",
-        "sSearch":         "Buscar chofer:",
-        "oPaginate": {
-          "sFirst":    "Primero",
-          "sLast":     "Último",
-          "sNext":     "Siguiente",
-          "sPrevious": "Anterior"
-        }
-      }
-    });
-  });
-</script>
+<script src="{% static 'logistics/admin/js/user_contacts.js' %}"></script>
+<script src="{% static 'logistics/admin/js/drivers.js' %}"></script>
 {% endblock %}
