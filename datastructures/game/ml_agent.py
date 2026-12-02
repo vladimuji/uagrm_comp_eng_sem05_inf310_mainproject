@@ -94,6 +94,7 @@ class MLAgent:
 
         tree_structure = self.tree.tree_
         path_nodes = self.tree.decision_path(x).indices
+        tree_viz = self.serialize_tree_for_viz(x, path_nodes, max_depth=4)
         path = []
         for node_id in path_nodes:
             feature_index = tree_structure.feature[node_id]
@@ -109,11 +110,92 @@ class MLAgent:
                 "went_left": bool(value <= threshold),
             })
 
+        # explanation = {
+        #     "selected_cell": move[0] * 3 + move[1] + 1,
+        #     "predicted_cell": predicted_cell + 1,
+        #     "fallback_used": move != predicted_move,
+        #     "accuracy": float(self.accuracy),
+        #     "path": path,
+        # }
         explanation = {
             "selected_cell": move[0] * 3 + move[1] + 1,
             "predicted_cell": predicted_cell + 1,
             "fallback_used": move != predicted_move,
             "accuracy": float(self.accuracy),
             "path": path,
+            "path_node_ids": [int(n) for n in path_nodes],
+            "tree_viz": tree_viz,
         }
         return move, explanation
+    
+
+    def serialize_tree_for_viz(self, x_row, active_node_ids, max_depth=4):
+        """Convierte el DecisionTreeClassifier de sklearn en nodos/aristas
+        para graficar en SVG y animar paso a paso o cada 1s."""
+        t = self.tree.tree_
+        active_set = set(int(n) for n in active_node_ids)
+        nodes = []
+        edges = []
+
+        def visit(node_id, depth, x_pos, y_pos, spread):
+            if node_id < 0 or depth > max_depth:
+                return
+
+            feature_idx = int(t.feature[node_id])
+            is_leaf = feature_idx < 0
+            samples = int(t.n_node_samples[node_id])
+            values = t.value[node_id][0]
+            pred_cell = int(values.argmax()) + 1  # casilla 1..9
+
+            if is_leaf:
+                label = f"Hoja → C{pred_cell}"
+                question = f"Predice casilla {pred_cell} (muestras: {samples})"
+            else:
+                cell_num = feature_idx + 1
+                val = int(x_row.iloc[0, feature_idx])
+                thresh = round(float(t.threshold[node_id]), 2)
+                label = f"C{cell_num} ≤ {thresh}"
+                question = f"¿Celda {cell_num} (valor {val}) ≤ {thresh}?"
+
+            nodes.append({
+                "id": int(node_id),
+                "depth": depth,
+                "x": round(x_pos, 1),
+                "y": round(y_pos, 1),
+                "label": label,
+                "question": question,
+                "is_leaf": is_leaf,
+                "is_active_path": int(node_id) in active_set,
+                "pred_cell": pred_cell,
+            })
+
+            if not is_leaf and depth < max_depth:
+                left_id = int(t.children_left[node_id])
+                right_id = int(t.children_right[node_id])
+                next_y = y_pos + 85
+                next_spread = max(spread * 0.52, 34)
+
+                if left_id >= 0:
+                    left_x = x_pos - spread
+                    edges.append({
+                        "id": f"{node_id}->{left_id}",
+                        "from": int(node_id),
+                        "to": left_id,
+                        "branch": "Sí (≤)",
+                        "is_active_path": (int(node_id) in active_set) and (left_id in active_set),
+                    })
+                    visit(left_id, depth + 1, left_x, next_y, next_spread)
+
+                if right_id >= 0:
+                    right_x = x_pos + spread
+                    edges.append({
+                        "id": f"{node_id}->{right_id}",
+                        "from": int(node_id),
+                        "to": right_id,
+                        "branch": "No (>)",
+                        "is_active_path": (int(node_id) in active_set) and (right_id in active_set),
+                    })
+                    visit(right_id, depth + 1, right_x, next_y, next_spread)
+
+        visit(0, depth=0, x_pos=340, y_pos=42, spread=155)
+        return {"nodes": nodes, "edges": edges}

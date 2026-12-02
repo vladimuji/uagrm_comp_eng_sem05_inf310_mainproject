@@ -370,3 +370,89 @@
 				display: block; 
 			} 
 		}
+		.ml-explanation {
+			max-width: 46rem;
+			padding: 1.15rem 1.35rem;
+			margin: 1.5rem auto 0;
+			background: var(--paper);
+			border: 1px solid var(--line);
+			border-left: 4px solid var(--accent);
+		}
+		.ml-header-row {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			align-items: flex-start;
+			gap: .75rem;
+		}
+		.ml-meta { font-size: .88rem; color: var(--muted); }
+		.ml-io-actions { display: flex; gap: .4rem; }
+		.ml-mini-btn {
+			padding: .35rem .65rem;
+			font: 700 .75rem/1.2 Arial, sans-serif;
+			background: var(--surface);
+			color: var(--ink);
+			border: 1px solid var(--line);
+			cursor: pointer;
+		}
+		.ml-mini-btn:hover { border-color: var(--accent); }
+		.ml-controls {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: .5rem;
+			margin-top: .85rem;
+		}
+		.ml-ctrl-btn {
+			padding: .45rem .8rem;
+			font: 700 .78rem/1.2 Arial, sans-serif;
+			background: var(--surface);
+			color: var(--ink);
+			border: 1px solid var(--line);
+			cursor: pointer;
+		}
+		.ml-ctrl-btn.is-primary {
+			background: var(--accent-dark);
+			color: #fffaf2;
+			border-color: var(--accent-dark);
+		}
+		.ml-ctrl-btn:disabled { opacity: .45; cursor: default; }
+		.ml-step-badge {
+			margin-left: auto;
+			font: 700 .78rem/1.2 monospace;
+			color: var(--accent-dark);
+		}
+		.ml-current-focus {
+			display: flex;
+			align-items: center;
+			gap: .5rem;
+			margin-top: .75rem;
+			padding: .55rem .75rem;
+			background: var(--surface);
+			border: 1px solid var(--accent);
+			font-size: .88rem;
+		}
+		.ml-focus-pill {
+			padding: .15rem .45rem;
+			font: 700 .72rem/1.2 monospace;
+			background: var(--accent);
+			color: #fffaf2;
+		}
+		.ml-svg-wrap {
+			margin-top: .75rem;
+			background: var(--surface);
+			border: 1px solid var(--line);
+			overflow-x: auto;
+		}
+		.ml-tree-svg { width: 100%; min-width: 520px; height: auto; display: block; }
+		.ml-edge { stroke: #c5b8a5; stroke-width: 1.8; transition: stroke .25s, stroke-width .25s; }
+		.ml-edge.is-path { stroke: #28515a; stroke-width: 2.5; }
+		.ml-edge.is-current { stroke: var(--accent-dark); stroke-width: 3.5; }
+		.ml-edge-label { font: 700 10px/1 Arial, sans-serif; fill: var(--muted); }
+		.ml-edge-label.is-current { fill: var(--accent-dark); }
+		.ml-node-box { fill: var(--paper); stroke: var(--line); stroke-width: 1.8; transition: all .25s; }
+		.ml-node-box.is-path { fill: #eef5f6; stroke: #28515a; stroke-width: 2.2; }
+		.ml-node-box.is-leaf { stroke-dasharray: 4 2; }
+		.ml-node-box.is-current { fill: #f9e7dc; stroke: var(--accent-dark); stroke-width: 3; }
+		.ml-node-text { font: 700 11px/1 monospace; fill: var(--ink); }
+		.ml-footnote { margin-top: .5rem; font-size: .78rem; color: var(--muted); }

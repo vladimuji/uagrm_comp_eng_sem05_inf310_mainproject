@@ -52,7 +52,7 @@
 			</template>
 		</div>
 
-		<section v-if="mlExplanation" class="ml-explanation" aria-labelledby="ml-explanation-title">
+		<!-- <section v-if="mlExplanation" class="ml-explanation" aria-labelledby="ml-explanation-title">
 			<h3 id="ml-explanation-title">How the ML agent chose its move</h3>
 			<p>
 				The model predicted cell {{ mlExplanation.predicted_cell }} and chose
@@ -88,6 +88,92 @@
 					<span>Play cell {{ mlExplanation.selected_cell }}</span>
 				</div>
 			</div>
+		</section> -->
+		<section v-if="activeTreeViz" class="ml-explanation" aria-labelledby="ml-explanation-title">
+			<div class="ml-header-row">
+				<div>
+					<h3 id="ml-explanation-title">Árbol de decisión del agente ML</h3>
+					<p class="ml-meta" v-if="mlExplanation">
+						Predijo casilla <strong>{{ mlExplanation.predicted_cell }}</strong> · Eligió casilla <strong>{{ mlExplanation.selected_cell }}</strong>
+						<span v-if="mlExplanation.fallback_used"> (ocupada → tomó primera libre)</span>
+						· Accuracy test: <strong>{{ (mlExplanation.accuracy * 100).toFixed(1) }}%</strong>
+					</p>
+				</div>
+				<div class="ml-io-actions">
+					<button type="button" class="ml-mini-btn" @click="exportGameJson">Descargar JSON</button>
+					<label class="ml-mini-btn ml-upload-label">
+						Cargar JSON
+						<input type="file" accept="application/json" @change="importGameJson" hidden>
+					</label>
+				</div>
+			</div>
+
+			<!-- Controles Run (1s) y Paso a paso -->
+			<div class="ml-controls">
+				<button type="button" class="ml-ctrl-btn is-primary" @click="toggleRunTree" :disabled="!sequenceNodeIds.length">
+					{{ isRunningTree ? 'Pausar (1s)' : 'Run (1s)' }}
+				</button>
+				<button type="button" class="ml-ctrl-btn" @click="stepTree" :disabled="!sequenceNodeIds.length">
+					Paso a paso (+1)
+				</button>
+				<button type="button" class="ml-ctrl-btn" @click="resetTreeAnim" :disabled="!sequenceNodeIds.length">
+					Reiniciar
+				</button>
+				<span class="ml-step-badge">
+					Nodo {{ sequenceNodeIds.length ? (animStepIndex + 1) : 0 }} / {{ sequenceNodeIds.length }}
+				</span>
+			</div>
+
+			<!-- Explicación del nodo actualmente enfocado -->
+			<div class="ml-current-focus" v-if="currentFocusedNode">
+				<span class="ml-focus-pill">Paso {{ animStepIndex + 1 }}</span>
+				<span>{{ currentFocusedNode.question }}</span>
+			</div>
+
+			<!-- Lienzo SVG del árbol simplificado -->
+			<div class="ml-svg-wrap">
+				<svg viewBox="0 0 680 420" class="ml-tree-svg" role="img" aria-label="Árbol de decisión">
+					<g v-for="edge in activeTreeViz.edges" :key="edge.id">
+						<line
+							:x1="nodeById[edge.from]?.x"
+							:y1="nodeById[edge.from]?.y"
+							:x2="nodeById[edge.to]?.x"
+							:y2="nodeById[edge.to]?.y"
+							:class="['ml-edge', { 'is-path': edge.is_active_path, 'is-current': isEdgeCurrent(edge) }]"
+						/>
+						<text
+							:x="((nodeById[edge.from]?.x || 0) + (nodeById[edge.to]?.x || 0)) / 2"
+							:y="((nodeById[edge.from]?.y || 0) + (nodeById[edge.to]?.y || 0)) / 2 - 4"
+							text-anchor="middle"
+							:class="['ml-edge-label', { 'is-current': isEdgeCurrent(edge) }]"
+						>{{ edge.branch }}</text>
+					</g>
+
+					<g v-for="node in activeTreeViz.nodes" :key="node.id" @click="focusNode(node.id)" style="cursor:pointer">
+						<rect
+							:x="node.x - 54"
+							:y="node.y - 16"
+							width="108"
+							height="32"
+							rx="6"
+							:class="[
+								'ml-node-box',
+								{
+									'is-leaf': node.is_leaf,
+									'is-path': node.is_active_path,
+									'is-current': currentNodeId === node.id
+								}
+							]"
+						/>
+						<text :x="node.x" :y="node.y + 4" text-anchor="middle" class="ml-node-text">
+							{{ node.label }}
+						</text>
+					</g>
+				</svg>
+			</div>
+			<p class="ml-footnote">
+				Árbol simplificado hasta profundidad 4 · X = 1, O = -1, vacío = 0 · Celdas 1..9 (fila*3 + col + 1).
+			</p>
 		</section>
 	</section>
 </div>
@@ -197,7 +283,7 @@ function getCookie(name) {
 }
 
 createApp({
-	data() {
+	/*data() {
 		return { mode: 'minimax', game: null, nodes: null, loading: false, error: null, ms: null, mlExplanation: null };
 	},
 	computed: {
@@ -206,6 +292,50 @@ createApp({
 			if (this.game.status === 'draw') return "It's a draw";
 			if (this.game.status === 'X' || this.game.status === 'O') return this.game.status + ' wins!';
 			return 'Turn: ' + this.game.turn;
+		},
+	},*/
+	data() {
+		return {
+			mode: 'minimax',
+			game: null,
+			nodes: null,
+			loading: false,
+			error: null,
+			ms: null,
+			mlExplanation: null,
+			mlHistory: [],
+			animStepIndex: 0,
+			isRunningTree: false,
+			treeTimer: null,
+		};
+	},
+	computed: {
+		statusText() {
+			if (!this.game) return 'Start a new game';
+			if (this.game.status === 'draw') return "It's a draw";
+			if (this.game.status === 'X' || this.game.status === 'O') return this.game.status + ' wins!';
+			return 'Turn: ' + this.game.turn;
+		},
+		activeTreeViz() {
+			return this.mlExplanation && this.mlExplanation.tree_viz ? this.mlExplanation.tree_viz : null;
+		},
+		nodeById() {
+			const map = {};
+			if (!this.activeTreeViz) return map;
+			for (const n of this.activeTreeViz.nodes) map[n.id] = n;
+			return map;
+		},
+		sequenceNodeIds() {
+			if (!this.activeTreeViz) return [];
+			const ids = this.mlExplanation.path_node_ids || [];
+			const validIds = new Set(this.activeTreeViz.nodes.map(n => n.id));
+			return ids.filter(id => validIds.has(id));
+		},
+		currentNodeId() {
+			return this.sequenceNodeIds[this.animStepIndex] ?? null;
+		},
+		currentFocusedNode() {
+			return this.currentNodeId !== null ? this.nodeById[this.currentNodeId] : null;
 		},
 	},
 	methods: {
@@ -228,11 +358,18 @@ createApp({
 				this.loading = false;
 			}
 		},
+		/*async newGame() {
+			const payload = await this.request('/api/game/', 'POST', { mode: this.mode });
+			if (payload) { this.game = payload; this.nodes = null; this.ms = null; this.mlExplanation = null }
+		},*/
 		async newGame() {
+			this.stopTreeTimer();
+			this.mlHistory = [];
+			this.animStepIndex = 0;
 			const payload = await this.request('/api/game/', 'POST', { mode: this.mode });
 			if (payload) { this.game = payload; this.nodes = null; this.ms = null; this.mlExplanation = null }
 		},
-		async move(row, column) {
+		/*async move(row, column) {
 			const payload = await this.request(`/api/game/${this.game.id}/move/`, 'POST', { row, column });
 			if (payload) {
 				this.nodes = payload.nodes_evaluated;
@@ -240,6 +377,98 @@ createApp({
 				this.mlExplanation = payload.ml_explanation;
 				this.game = payload;
 			}
+		},*/
+		async move(row, column) {
+			const payload = await this.request(`/api/game/${this.game.id}/move/`, 'POST', { row, column });
+			if (payload) {
+				this.nodes = payload.nodes_evaluated;
+				this.ms = payload.elapsed_ms;
+				this.mlExplanation = payload.ml_explanation;
+				if (payload.ml_explanation) {
+					this.mlHistory.push(payload.ml_explanation);
+					this.resetTreeAnim();
+				}
+				this.game = payload;
+			}
+		},
+		stopTreeTimer() {
+			if (this.treeTimer) {
+				clearInterval(this.treeTimer);
+				this.treeTimer = null;
+			}
+			this.isRunningTree = false;
+		},
+		resetTreeAnim() {
+			this.stopTreeTimer();
+			this.animStepIndex = 0;
+		},
+		stepTree() {
+			this.stopTreeTimer();
+			if (!this.sequenceNodeIds.length) return;
+			this.animStepIndex = (this.animStepIndex + 1) % this.sequenceNodeIds.length;
+		},
+		toggleRunTree() {
+			if (this.isRunningTree) {
+				this.stopTreeTimer();
+				return;
+			}
+			if (!this.sequenceNodeIds.length) return;
+			if (this.animStepIndex >= this.sequenceNodeIds.length - 1) {
+				this.animStepIndex = 0;
+			}
+			this.isRunningTree = true;
+			this.treeTimer = setInterval(() => {
+				if (this.animStepIndex < this.sequenceNodeIds.length - 1) {
+					this.animStepIndex++;
+				} else {
+					this.stopTreeTimer();
+				}
+			}, 1000);
+		},
+		focusNode(nodeId) {
+			this.stopTreeTimer();
+			const idx = this.sequenceNodeIds.indexOf(nodeId);
+			if (idx !== -1) this.animStepIndex = idx;
+		},
+		isEdgeCurrent(edge) {
+			const seq = this.sequenceNodeIds;
+			if (this.animStepIndex <= 0 || this.animStepIndex >= seq.length) return false;
+			const prevId = seq[this.animStepIndex - 1];
+			const currId = seq[this.animStepIndex];
+			return edge.from === prevId && edge.to === currId;
+		},
+		exportGameJson() {
+			const data = {
+				game: this.game,
+				latest_explanation: this.mlExplanation,
+				history: this.mlHistory,
+			};
+			const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `ttt-ml-game-${this.game ? this.game.id : 'session'}.json`;
+			a.click();
+			URL.revokeObjectURL(url);
+		},
+		importGameJson(event) {
+			const file = event.target.files?.[0];
+			if (!file) return;
+			const reader = new FileReader();
+			reader.onload = () => {
+				try {
+					const parsed = JSON.parse(reader.result);
+					if (parsed.game) this.game = parsed.game;
+					if (parsed.history) this.mlHistory = parsed.history;
+					if (parsed.latest_explanation) {
+						this.mlExplanation = parsed.latest_explanation;
+						this.resetTreeAnim();
+					}
+				} catch (e) {
+					this.error = 'JSON inválido';
+				}
+			};
+			reader.readAsText(file);
 		},
 	},
 	mounted() { this.newGame(); },
