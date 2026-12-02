@@ -24,16 +24,14 @@ env/
 media/
 staticfiles/
 *.mo
-logistics/data/*.sql
+#logistics/data/*.sql
 
 # Edges and nodes json
-logistics/data/edges.json
-logistics/data/edges_copy.json
-logistics/data/nodes.json
-logistics/data/nodes_copy.json
+#logistics/data/edges.json
+#logistics/data/nodes.json
 
 # DB slq and T-SQL files
-logistics/data/db/
+#logistics/data/db/
 
 # Local settings and credentials
 settings_local.py
